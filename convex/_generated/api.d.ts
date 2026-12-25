@@ -12,7 +12,10 @@ import type * as lib_dates from "../lib/dates.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_loans from "../lib/loans.js";
+import type * as lib_transitions from "../lib/transitions.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as lib_views from "../lib/views.js";
+import type * as tools from "../tools.js";
 import type * as users from "../users.js";
 
 import type {
@@ -26,7 +29,10 @@ declare const fullApi: ApiFromModules<{
   "lib/errors": typeof lib_errors;
   "lib/functions": typeof lib_functions;
   "lib/loans": typeof lib_loans;
+  "lib/transitions": typeof lib_transitions;
   "lib/validators": typeof lib_validators;
+  "lib/views": typeof lib_views;
+  tools: typeof tools;
   users: typeof users;
 }>;
 

@@ -28,7 +28,7 @@ export default defineSchema({
     description: v.string(),
     archivedAt: v.optional(v.number()),
   })
-    .index("by_owner", ["ownerId"])
+    .index("by_owner", ["ownerId", "archivedAt"])
     .index("by_archived_category", ["archivedAt", "category"]),
 
   borrowRequests: defineTable({
