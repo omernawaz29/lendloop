@@ -31,6 +31,12 @@ export const requestStatus = v.union(
   v.literal("unfulfilled"),
 );
 
+/** What a notification announces: a new status, or a loan being held up. */
+export const notice = v.union(
+  ...requestStatus.members,
+  v.literal("blocked"),
+);
+
 export const eventKind = v.union(
   v.literal("request_notification"),
   v.literal("overdue_reminder"),
@@ -44,6 +50,7 @@ export const delivery = v.union(
 );
 
 export type Role = Infer<typeof role>;
+export type Notice = Infer<typeof notice>;
 export type Category = Infer<typeof category>;
 export type Condition = Infer<typeof condition>;
 export type RequestStatus = Infer<typeof requestStatus>;

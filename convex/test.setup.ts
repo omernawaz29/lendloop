@@ -14,7 +14,8 @@ export const TODAY = "2027-03-10";
 export const FIRST_PAGE = { paginationOpts: { numItems: 50, cursor: null } };
 
 export function useFixedClock() {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  // Faking timers too keeps scheduled deliveries from running unasked.
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
 }
 

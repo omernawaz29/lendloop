@@ -152,7 +152,7 @@ describe("a loan held up by an earlier one", () => {
     };
     const giveBack = () =>
       world.owner.mutation(api.requests.markReturned, { requestId: first });
-    const expire = () => world.t.mutation(internal.requests.expireBlocked, {});
+    const expire = () => world.t.mutation(internal.requests.sweepBlocked, {});
     return { ...world, first, next, seenBy, giveBack, expire };
   }
 

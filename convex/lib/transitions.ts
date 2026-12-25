@@ -4,10 +4,11 @@
  */
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { notify, notifyBoth } from "./events";
 import { activeLoans, isBlocked } from "./loans";
 import type { RequestStatus } from "./validators";
 
-export function openRequest(
+export async function openRequest(
   ctx: MutationCtx,
   request: {
     toolId: Id<"tools">;
@@ -17,13 +18,25 @@ export function openRequest(
     endDate: string;
   },
 ) {
-  return ctx.db.insert("borrowRequests", { ...request, status: "pending" });
+  const requestId = await ctx.db.insert("borrowRequests", {
+    ...request,
+    status: "pending",
+  });
+  await notify(ctx, {
+    key: `request:${requestId}:pending`,
+    requestId,
+    recipientId: request.ownerId,
+    notice: "pending",
+  });
+  return requestId;
 }
 
 export async function changeStatus(
   ctx: MutationCtx,
   request: Doc<"borrowRequests">,
   status: Exclude<RequestStatus, "pending">,
+  /** Who cancelled, so that the other party is the one told. */
+  actorId?: Id<"users">,
 ) {
   const now = Date.now();
   await ctx.db.patch(
@@ -32,6 +45,20 @@ export async function changeStatus(
       ? { status, returnedAt: now }
       : { status, decidedAt: now },
   );
+
+  if (status === "unfulfilled") {
+    await notifyBoth(ctx, request, status);
+    return;
+  }
+  await notify(ctx, {
+    key: `request:${request._id}:${status}`,
+    requestId: request._id,
+    recipientId:
+      status === "cancelled" && actorId !== request.ownerId
+        ? request.ownerId
+        : request.borrowerId,
+    notice: status,
+  });
 }
 
 /**
