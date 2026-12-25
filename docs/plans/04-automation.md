@@ -14,6 +14,7 @@
 
 - The status transition helper from phase 2 inserts the event and schedules delivery in the same transaction.
 - A retry first reads the event and stops if it is already sent.
+- Phase 2 adds two cases to notify, both to owner and borrower: a loan becoming blocked, found by a daily job, and a loan becoming unfulfilled. The overdue list already excludes blocked loans through `isOverdue`.
 
 ## n8n
 

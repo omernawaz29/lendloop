@@ -86,15 +86,20 @@ The public page lists tools that are not removed and not on loan.
 pending ──approve──> approved ──mark returned──> returned
    ├──decline──> declined   └──cancel (before start)──> cancelled
    └──cancel───> cancelled
+approved ──never handed over──> unfulfilled
 ```
 
 - Dates are whole days in UTC, written `YYYY-MM-DD`, with both ends included.
+- A loan starts at most 90 days ahead, and a user can have at most three pending requests for one tool.
 - The start date is today or later, the end date is not before the start date, and a loan lasts at most 30 days.
 - A user cannot request their own tool, or hold two pending requests for overlapping dates on one tool.
 - A request cannot overlap an approved, unreturned loan. An overdue loan counts as occupying the tool until it is returned.
 - Approving a request declines every other pending request that overlaps it, in the same transaction.
 - Either side can cancel an approved loan before its start date. From the start date on, it ends only when the owner marks it returned.
 - A pending request whose end date has passed cannot be approved.
+- **Blocked:** an approved loan whose start date has arrived while an earlier loan of the same tool is still out. It is not overdue, cannot be marked returned, and either side can cancel it. Both are emailed once.
+- **Unfulfilled:** a blocked loan whose whole period passes without being cancelled. A daily job closes it, as does a late return of the earlier loan.
+- If the earlier loan is returned within the blocked loan's period, that loan goes ahead for the remaining days. It can still be cancelled by either side, and after its end date by the owner only, because the borrower may have the tool.
 - Queries take the current UTC date as an argument, so results are not cached past midnight. Changes to data use the server clock.
 - A loan is **overdue** when it is approved, unreturned and its end date is before today.
 
@@ -108,7 +113,7 @@ Removal archives the tool, so loan history is kept. Pending requests for it are 
 |---|---|
 | `users` | `tokenIdentifier`, `name`, `email`, `role`, `trustedLender` |
 | `tools` | `ownerId`, `name`, `category`, `condition`, `description`, `archivedAt?` |
-| `borrowRequests` | `toolId`, `ownerId`, `borrowerId`, `startDate`, `endDate`, `status`, `decidedAt?`, `returnedAt?` |
+| `borrowRequests` | `toolId`, `ownerId`, `borrowerId`, `startDate`, `endDate`, `status`, `decidedAt?`, `returnedAt?`, `heldUpAt?` |
 | `automationEvents` | `key`, `kind`, `requestId`, `recipientId`, `requestStatus?`, `reminderDate?`, `delivery`, `attempts`, `claimedAt?`, `sentAt?`, `lastError?` |
 | `automationErrors` | `executionId`, `workflow`, `node`, `message` |
 
@@ -127,6 +132,8 @@ A user profile is created or updated from the Clerk token at sign-in. The token 
 | Declined, including automatically | Borrower | `request:<requestId>:declined` |
 | Cancelled | The other party | `request:<requestId>:cancelled` |
 | Returned | Borrower | `request:<requestId>:returned` |
+| Blocked by an earlier loan | Owner and borrower | `blocked:<requestId>:owner`, `blocked:<requestId>:borrower` |
+| Unfulfilled | Owner and borrower | `request:<requestId>:unfulfilled:owner`, `request:<requestId>:unfulfilled:borrower` |
 | Overdue, once per day | Borrower | `reminder:<requestId>:<YYYY-MM-DD>` |
 
 ### 6.2 Signing
