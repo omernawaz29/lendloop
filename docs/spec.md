@@ -198,6 +198,8 @@ SMTP offers no exactly-once delivery: if n8n stops after sending and before repo
 | `/incoming` | Signed in | Requests for the user's tools: approve, decline, cancel an upcoming loan, mark returned, activity |
 | `/admin` | Admin | All loans, all listings, users, failed automation |
 
+The tool lists and the admin user list are paginated, at most 50 items a page, with a "Load more" button. Request and loan lists always include every open item, plus the 200 most recent finished ones.
+
 Each signed-in page checks the session on the server and redirects signed-out visitors. This is for navigation; Convex enforces access to data.
 
 The design is deliberately plain and consistent:

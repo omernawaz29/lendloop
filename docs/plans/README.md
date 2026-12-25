@@ -14,6 +14,7 @@ For every phase:
 
 - Start from an up-to-date `main`, after the previous pull request is merged.
 - Write tests with the behavior they cover.
+- Record changes and fixes in the [changelog](../changelog.md).
 - Commit in self-contained units.
 - Finish only when lint, type check, tests and build pass.
 - If something contradicts the specification, settle it and update the specification in the same pull request.

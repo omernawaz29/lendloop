@@ -1,0 +1,57 @@
+# Changelog
+
+Changes, fixes and decisions made while building, in order. The [specification](spec.md) always describes current behavior; this file records how it got there.
+
+## Phase 3: Application UI
+
+Added
+
+- Public page, tool browsing with a category filter, listings, requests, incoming requests and admin pages.
+- Pagination for the public tool list, the signed-in tool list, the user's listings and the admin user list, with at most 50 items a page. Before this, those lists stopped at 200 entries.
+- Component tests for form validation, error messages and list states.
+
+Changed
+
+- A page of the public list can hold fewer items than requested, because tools on loan are removed after the page is read.
+- Tool lists show newest listings first, within each category where the list is ordered by category.
+
+## Phase 2: Lending core
+
+Added
+
+- Tool, borrow request and admin functions with the rules in the specification.
+- Either side can cancel an approved loan before it starts. The specification had no way to call one off.
+- Loan states for an earlier loan that is returned late: a waiting loan is **blocked**, becomes **unfulfilled** if its period passes, or goes ahead and stays cancellable.
+
+Fixed after code review
+
+- A borrower could be left with a loan for a tool they never received, later shown as overdue.
+- One account could flood a tool with requests. Loans now start at most 90 days ahead, with at most three pending requests per user and tool.
+- A signed-out visitor could probe when tools were booked by sending other dates to the public list, which now accepts only today, give or take a day.
+- Long histories could push open loans off the request lists.
+- Owners were offered approval for requests that clashed with a loan.
+
+Changed
+
+- Queries take the current date as an argument, following Convex guidance on caching.
+- The Convex command line no longer writes AI assistant instruction files.
+
+## Phase 1: Foundation
+
+Added
+
+- Next.js app, Docker Compose services, bootstrap script, database schema, Clerk sign-in, role-checked function wrappers and CI.
+
+Changed from the plan
+
+- Settings live in `.env`, so that Docker, Next.js and Convex read one file.
+- Signed-in pages check the session themselves, because Clerk has deprecated protecting routes by path.
+- Convex images are pulled from `ghcr.io/convex`, where they are now published.
+- Clerk session tokens need custom `email` and `name` claims.
+
+Fixed after code review
+
+- The bootstrap script failed when the project path contained spaces, and passed quotes from `.env` on to Convex.
+- A profile error stayed on screen after sign-out.
+- A blank name was stored as blank instead of using the default.
+- Node 24 is now required, and the unusable `npm start` script was removed.
