@@ -2,6 +2,8 @@
 
 **Goal:** someone new can run, understand and assess the project.
 
+Sources: the [changelog](../changelog.md) and the specification.
+
 ## README
 
 - What LendLoop does, with screenshots
