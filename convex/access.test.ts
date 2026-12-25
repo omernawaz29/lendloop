@@ -70,6 +70,16 @@ describe("users.store", () => {
     });
   });
 
+  test("falls back when the name claim is blank", async () => {
+    const t = setup();
+    await t
+      .withIdentity({ ...ada, name: " " })
+      .mutation(api.users.store, {});
+
+    const me = await t.withIdentity(ada).query(api.users.me, {});
+    expect(me?.name).toBe("Neighbor");
+  });
+
   test("keeps the role of an existing admin", async () => {
     const t = setup();
     await t.withIdentity(ada).mutation(api.users.store, {});

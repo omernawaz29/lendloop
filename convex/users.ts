@@ -17,7 +17,8 @@ export const store = mutation({
     }
 
     const profile = {
-      name: identity.name ?? identity.nickname ?? "Neighbor",
+      name:
+        identity.name?.trim() || identity.nickname?.trim() || "Neighbor",
       email: identity.email,
     };
     const existing = await findCurrentUser(ctx);
