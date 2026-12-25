@@ -89,7 +89,7 @@ export function ToolsView() {
               {CATEGORY_LABELS[tool.category]} ·{" "}
               {CONDITION_LABELS[tool.condition]} condition
             </p>
-            <p className="my-2 text-sm break-words">{tool.description}</p>
+            <p className="my-2 text-sm">{tool.description}</p>
             <div className="mt-auto flex items-center justify-between gap-2">
               <span className="text-sm text-neutral-600">
                 {tool.isMine ? "Your listing" : tool.ownerName}{" "}

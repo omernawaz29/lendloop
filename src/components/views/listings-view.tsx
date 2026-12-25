@@ -59,7 +59,7 @@ export function ListingsView() {
               {CATEGORY_LABELS[tool.category]} ·{" "}
               {CONDITION_LABELS[tool.condition]} condition
             </p>
-            <p className="my-2 text-sm break-words">{tool.description}</p>
+            <p className="my-2 text-sm">{tool.description}</p>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setEditing(tool)}>
                 Edit

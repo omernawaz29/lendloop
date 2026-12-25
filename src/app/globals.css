@@ -1,1 +1,7 @@
 @import "tailwindcss";
+
+/* Names and descriptions are user input and may be one very long word. Unlike
+   `break-word`, `anywhere` also lets flex and grid items shrink to fit. */
+body {
+  overflow-wrap: anywhere;
+}
