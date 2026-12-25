@@ -26,6 +26,7 @@ describe("dates", () => {
     ["past start", "2027-03-09", "2027-03-12"],
     ["reversed", "2027-03-12", "2027-03-11"],
     ["31 days", "2027-03-10", "2027-04-09"],
+    ["91 days ahead", "2027-06-09", "2027-06-09"],
     ["malformed", "2027-03-10", "soon"],
   ])("rejects a loan range: %s", (_, startDate, endDate) => {
     expect(() => requireLoanRange(startDate, endDate, "2027-03-10")).toThrow(
@@ -36,5 +37,6 @@ describe("dates", () => {
   test("accepts today and a 30 day loan", () => {
     requireLoanRange("2027-03-10", "2027-03-10", "2027-03-10");
     requireLoanRange("2027-03-10", "2027-04-08", "2027-03-10");
+    requireLoanRange("2027-06-08", "2027-06-08", "2027-03-10");
   });
 });

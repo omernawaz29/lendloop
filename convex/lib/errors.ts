@@ -14,6 +14,7 @@ export type ErrorCode =
   | "invalid_status"
   | "own_tool"
   | "duplicate_request"
+  | "too_many_requests"
   | "unavailable"
   | "dates_passed"
   | "tool_on_loan";

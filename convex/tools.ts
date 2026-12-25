@@ -1,7 +1,7 @@
 import { v, type ObjectType } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
-import { requireDate } from "./lib/dates";
+import { requireDate, requireNearToday } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { activeLoans, availability } from "./lib/loans";
@@ -41,7 +41,7 @@ async function requireListedTool(ctx: MutationCtx, toolId: Id<"tools">) {
 export const listPublic = query({
   args: { today: v.string() },
   handler: async (ctx, args) => {
-    const today = requireDate(args.today);
+    const today = requireNearToday(args.today);
     const tools = await ctx.db
       .query("tools")
       .withIndex("by_archived_category", (q) => q.eq("archivedAt", undefined))

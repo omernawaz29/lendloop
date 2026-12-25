@@ -27,8 +27,19 @@ describe("listing tools", () => {
     await owner.mutation(api.requests.approve, { requestId: later });
     expect(await t.query(api.tools.listPublic, { today: TODAY })).toHaveLength(1);
 
+    vi.setSystemTime(new Date("2027-03-20T12:00:00Z"));
     const day = "2027-03-20";
     expect(await t.query(api.tools.listPublic, { today: day })).toEqual([]);
+  });
+
+  test("refuses a public date far from the server's", async () => {
+    const { t } = await setupWorld();
+    for (const today of ["0000-01-01", "2027-03-12", "soon"]) {
+      await expect(t.query(api.tools.listPublic, { today })).rejects.toThrow(
+        "invalid_dates",
+      );
+    }
+    await t.query(api.tools.listPublic, { today: "2027-03-11" });
   });
 
   test("shows signed-in users status, owner name and category filter", async () => {
