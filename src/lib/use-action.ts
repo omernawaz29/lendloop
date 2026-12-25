@@ -22,5 +22,7 @@ export function useAction() {
     }
   }
 
-  return { run, pending, error };
+  const reset = () => setError(null);
+
+  return { run, reset, pending, error };
 }

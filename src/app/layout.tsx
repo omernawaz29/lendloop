@@ -4,6 +4,8 @@ import { Header } from "@/components/header";
 import { Nav } from "@/components/nav";
 import { ConvexClientProvider } from "@/components/providers";
 import { StoreUser } from "@/components/store-user";
+import { ServerClock } from "@/lib/use-today";
+import { connection } from "next/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,16 +13,25 @@ export const metadata: Metadata = {
   description: "Borrow what you need. Lend what you don't.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/** Read per request, so the time is never fixed when the app is built. */
+async function requestTime() {
+  await connection();
+  return Date.now();
+}
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const now = await requestTime();
+
   return (
     <html lang="en">
       <body className="min-h-screen antialiased">
         <ClerkProvider afterSignOutUrl="/">
           <ConvexClientProvider>
-            <Header />
-            <Nav />
-            <StoreUser />
-            {children}
+            <ServerClock now={now}>
+              <Header />
+              <Nav />
+              <StoreUser>{children}</StoreUser>
+            </ServerClock>
           </ConvexClientProvider>
         </ClerkProvider>
       </body>
