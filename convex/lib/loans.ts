@@ -5,11 +5,27 @@ import { rangesOverlap } from "./dates";
 
 type Range = { startDate: string; endDate: string };
 
-export function isOverdue(
-  request: Pick<Doc<"borrowRequests">, "status" | "endDate">,
-  today: string,
-) {
-  return request.status === "approved" && request.endDate < today;
+type Loan = Doc<"borrowRequests">;
+
+/**
+ * An approved loan is blocked once its start date arrives while an earlier loan
+ * of the same tool is still out, so the tool cannot be handed over.
+ */
+export function isBlocked(request: Loan, loans: Loan[], today: string) {
+  return (
+    request.status === "approved" &&
+    request.startDate <= today &&
+    loans.some((other) => other.startDate < request.startDate)
+  );
+}
+
+/** A blocked loan is never overdue: its borrower does not have the tool. */
+export function isOverdue(request: Loan, loans: Loan[], today: string) {
+  return (
+    request.status === "approved" &&
+    request.endDate < today &&
+    !isBlocked(request, loans, today)
+  );
 }
 
 /**

@@ -4,6 +4,7 @@
  */
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { activeLoans, isBlocked } from "./loans";
 import type { RequestStatus } from "./validators";
 
 export function openRequest(
@@ -31,6 +32,36 @@ export async function changeStatus(
       ? { status, returnedAt: now }
       : { status, decidedAt: now },
   );
+}
+
+/**
+ * Call after a loan stops occupying its tool. Later loans that were waiting on
+ * it either lose their chance, if their whole period has passed, or go ahead
+ * late and stay cancellable.
+ */
+export async function releaseBlockedLoans(
+  ctx: MutationCtx,
+  toolId: Id<"tools">,
+  freedStartDate: string,
+  today: string,
+) {
+  let loans = await activeLoans(ctx, toolId);
+  const waiting = loans
+    .filter(
+      (loan) => loan.startDate > freedStartDate && loan.startDate <= today,
+    )
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  for (const loan of waiting) {
+    // Still behind another loan that is out.
+    if (isBlocked(loan, loans, today)) continue;
+    if (loan.endDate < today) {
+      await changeStatus(ctx, loan, "unfulfilled");
+      loans = loans.filter((other) => other._id !== loan._id);
+    } else {
+      await ctx.db.patch(loan._id, { heldUpAt: Date.now() });
+    }
+  }
 }
 
 export async function declinePending(

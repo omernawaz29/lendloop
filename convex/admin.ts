@@ -2,26 +2,29 @@ import { v } from "convex/values";
 import { requireDate } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
-import { LIST_LIMIT, requestView } from "./lib/views";
+import { LIST_LIMIT, loanLookup, requestView } from "./lib/views";
 
-/** Every loan, current and past. */
+/** All current loans, and the most recent finished ones. */
 export const listLoans = adminQuery({
   args: { today: v.string() },
   handler: async (ctx, args) => {
     const today = requireDate(args.today);
-    const withStatus = (status: "approved" | "returned") =>
+    const withStatus = (status: "approved" | "returned" | "unfulfilled") =>
       ctx.db
         .query("borrowRequests")
         .withIndex("by_status_end", (q) => q.eq("status", status))
-        .order("desc")
-        .take(LIST_LIMIT);
+        .order("desc");
 
     const loans = [
-      ...(await withStatus("approved")),
-      ...(await withStatus("returned")),
+      ...(await withStatus("approved").collect()),
+      ...(await withStatus("returned").take(LIST_LIMIT)),
+      ...(await withStatus("unfulfilled").take(LIST_LIMIT)),
     ];
+    const loansOf = loanLookup(ctx);
     return await Promise.all(
-      loans.map((loan) => requestView(ctx, loan, today)),
+      loans.map(async (loan) =>
+        requestView(ctx, loan, await loansOf(loan.toolId), today),
+      ),
     );
   },
 });

@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { setupWorld, TODAY, useFixedClock } from "./test.setup";
 
@@ -98,6 +98,154 @@ describe("creating requests", () => {
       "unavailable",
     );
     await request("2027-03-16", "2027-03-18", other);
+  });
+});
+
+describe("limits", () => {
+  test("caps one person's pending requests for a tool", async () => {
+    const { other, request } = await setupWorld();
+    for (const day of ["12", "13", "14"]) {
+      await request(`2027-03-${day}`, `2027-03-${day}`);
+    }
+    await expect(request("2027-03-15", "2027-03-15")).rejects.toThrow(
+      "too_many_requests",
+    );
+    await request("2027-03-15", "2027-03-15", other);
+  });
+
+  test("keeps old open loans listed behind a long history", async () => {
+    const { t, owner, borrower, request } = await setupWorld();
+    const open = await request(TODAY, "2027-03-12");
+    await owner.mutation(api.requests.approve, { requestId: open });
+    await t.run(async (ctx) => {
+      const loan = (await ctx.db.get(open))!;
+      for (let i = 0; i < 200; i++) {
+        await ctx.db.insert("borrowRequests", {
+          toolId: loan.toolId,
+          ownerId: loan.ownerId,
+          borrowerId: borrower.id,
+          startDate: "2027-04-01",
+          endDate: "2027-04-01",
+          status: "cancelled",
+        });
+      }
+    });
+
+    const incoming = await owner.query(api.requests.listIncoming, {
+      today: TODAY,
+    });
+    expect(incoming.map((r) => r.id)).toContain(open);
+  });
+});
+
+describe("a loan held up by an earlier one", () => {
+  /** Ben has the drill 10-11 March; Cara is approved for 20-25 March. */
+  async function setupQueue() {
+    const world = await setupWorld();
+    const first = await world.request(TODAY, "2027-03-11");
+    const next = await world.request("2027-03-20", "2027-03-25", world.other);
+    await world.owner.mutation(api.requests.approve, { requestId: first });
+    await world.owner.mutation(api.requests.approve, { requestId: next });
+    const seenBy = async (today: string) => {
+      const [mine] = await world.other.query(api.requests.listMine, { today });
+      return mine;
+    };
+    const giveBack = () =>
+      world.owner.mutation(api.requests.markReturned, { requestId: first });
+    const expire = () => world.t.mutation(internal.requests.expireBlocked, {});
+    return { ...world, first, next, seenBy, giveBack, expire };
+  }
+
+  test("is blocked, not overdue, and cannot be marked returned", async () => {
+    const { owner, next, seenBy } = await setupQueue();
+    passDays(17);
+
+    expect(await seenBy("2027-03-27")).toMatchObject({
+      blocked: true,
+      overdue: false,
+      canCancel: true,
+      canMarkReturned: false,
+    });
+    await expect(
+      owner.mutation(api.requests.markReturned, { requestId: next }),
+    ).rejects.toThrow("invalid_status");
+  });
+
+  test.each(["owner", "other"] as const)(
+    "can be cancelled by the %s",
+    async (side) => {
+      const world = await setupQueue();
+      passDays(11);
+      await world[side].mutation(api.requests.cancel, {
+        requestId: world.next,
+      });
+      expect(await world.statusOf(world.next)).toBe("cancelled");
+    },
+  );
+
+  test("becomes unfulfilled once its whole period has passed", async () => {
+    const { next, statusOf, expire } = await setupQueue();
+    passDays(15);
+    await expire();
+    expect(await statusOf(next)).toBe("approved");
+
+    passDays(1);
+    await expire();
+    expect(await statusOf(next)).toBe("unfulfilled");
+  });
+
+  test("becomes unfulfilled on a late return, even before the daily run", async () => {
+    const { next, statusOf, giveBack } = await setupQueue();
+    passDays(20);
+    await giveBack();
+    expect(await statusOf(next)).toBe("unfulfilled");
+  });
+
+  test("goes ahead after a return within its period and stays cancellable", async () => {
+    const { other, next, seenBy, giveBack, statusOf } = await setupQueue();
+    passDays(12);
+    await giveBack();
+
+    expect(await seenBy("2027-03-22")).toMatchObject({
+      blocked: false,
+      overdue: false,
+      canCancel: true,
+    });
+    await other.mutation(api.requests.cancel, { requestId: next });
+    expect(await statusOf(next)).toBe("cancelled");
+  });
+
+  test("once overdue after a late start, only the owner can close it", async () => {
+    const { owner, other, next, seenBy, giveBack, expire } =
+      await setupQueue();
+    passDays(12);
+    await giveBack();
+    passDays(5);
+    await expire();
+
+    expect(await seenBy("2027-03-27")).toMatchObject({
+      status: "approved",
+      overdue: true,
+      canCancel: false,
+    });
+    await expect(
+      other.mutation(api.requests.cancel, { requestId: next }),
+    ).rejects.toThrow("invalid_status");
+    await owner.mutation(api.requests.cancel, { requestId: next });
+  });
+
+  test("offers no approval for a request that would clash", async () => {
+    const { owner, request } = await setupWorld();
+    const first = await request(TODAY, "2027-03-11");
+    await request("2027-03-20", "2027-03-22");
+    await owner.mutation(api.requests.approve, { requestId: first });
+    passDays(3);
+
+    const incoming = await owner.query(api.requests.listIncoming, {
+      today: "2027-03-13",
+    });
+    const pending = incoming.find((r) => r.status === "pending");
+    expect(pending).toMatchObject({ canApprove: false, canDecline: true });
   });
 });
 

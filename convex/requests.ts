@@ -1,6 +1,10 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
 import {
   currentDate,
   rangesOverlap,
@@ -9,9 +13,21 @@ import {
 } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
-import { activeLoans, conflictsWithLoan } from "./lib/loans";
-import { changeStatus, declinePending, openRequest } from "./lib/transitions";
-import { LIST_LIMIT, requestActions, requestView } from "./lib/views";
+import { activeLoans, conflictsWithLoan, isBlocked } from "./lib/loans";
+import {
+  changeStatus,
+  declinePending,
+  openRequest,
+  releaseBlockedLoans,
+} from "./lib/transitions";
+import {
+  LIST_LIMIT,
+  loanLookup,
+  requestActions,
+  requestView,
+} from "./lib/views";
+
+export const MAX_PENDING_PER_TOOL = 3;
 
 async function requireRequest(
   ctx: MutationCtx,
@@ -53,13 +69,16 @@ export const create = authedMutation({
         q.eq("toolId", toolId).eq("status", "pending"),
       )
       .collect();
-    if (
-      pending.some(
-        (other) =>
-          other.borrowerId === ctx.user._id && rangesOverlap(other, range),
-      )
-    ) {
+    const mine = pending.filter((other) => other.borrowerId === ctx.user._id);
+    if (mine.some((other) => rangesOverlap(other, range))) {
       throw appError("duplicate_request");
+    }
+    // Requests whose dates have passed no longer count against the limit.
+    if (
+      mine.filter((other) => other.endDate >= today).length >=
+      MAX_PENDING_PER_TOOL
+    ) {
+      throw appError("too_many_requests");
     }
 
     return await openRequest(ctx, {
@@ -108,7 +127,7 @@ export const decline = authedMutation({
 
 /**
  * The borrower may withdraw a pending request. Either side may call off an
- * approved loan before its start date.
+ * approved loan before it starts, or one that an earlier loan has held up.
  */
 export const cancel = authedMutation({
   args: { requestId: v.id("borrowRequests") },
@@ -121,10 +140,15 @@ export const cancel = authedMutation({
     if (request.status === "pending" && !isBorrower) {
       throw appError("forbidden");
     }
-    if (!requestActions(request, ctx.user._id, currentDate()).canCancel) {
+    const today = currentDate();
+    const loans = await activeLoans(ctx, request.toolId);
+    if (!requestActions(request, loans, ctx.user._id, today).canCancel) {
       throw appError("invalid_status");
     }
     await changeStatus(ctx, request, "cancelled");
+    if (request.status === "approved") {
+      await releaseBlockedLoans(ctx, request.toolId, request.startDate, today);
+    }
   },
 });
 
@@ -132,12 +156,77 @@ export const markReturned = authedMutation({
   args: { requestId: v.id("borrowRequests") },
   handler: async (ctx, { requestId }) => {
     const request = await requireOwnedRequest(ctx, requestId, ctx.user._id);
-    if (!requestActions(request, ctx.user._id, currentDate()).canMarkReturned) {
+    const today = currentDate();
+    const loans = await activeLoans(ctx, request.toolId);
+    if (!requestActions(request, loans, ctx.user._id, today).canMarkReturned) {
       throw appError("invalid_status");
     }
     await changeStatus(ctx, request, "returned");
+    await releaseBlockedLoans(ctx, request.toolId, request.startDate, today);
   },
 });
+
+/** Daily: closes blocked loans whose whole period has passed. */
+export const expireBlocked = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const today = currentDate();
+    const ended = await ctx.db
+      .query("borrowRequests")
+      .withIndex("by_status_end", (q) =>
+        q.eq("status", "approved").lt("endDate", today),
+      )
+      .collect();
+    for (const request of ended) {
+      const loans = await activeLoans(ctx, request.toolId);
+      if (isBlocked(request, loans, today)) {
+        await changeStatus(ctx, request, "unfulfilled");
+      }
+    }
+  },
+});
+
+/**
+ * The newest requests on one side, plus every open one however old, so that a
+ * busy history can never hide a loan that still needs action.
+ */
+async function requestsFor(
+  ctx: QueryCtx,
+  side: "borrower" | "owner",
+  userId: Id<"users">,
+) {
+  const recent = () =>
+    side === "owner"
+      ? ctx.db
+          .query("borrowRequests")
+          .withIndex("by_owner", (q) => q.eq("ownerId", userId))
+      : ctx.db
+          .query("borrowRequests")
+          .withIndex("by_borrower", (q) => q.eq("borrowerId", userId));
+  const open = (status: "pending" | "approved") =>
+    side === "owner"
+      ? ctx.db
+          .query("borrowRequests")
+          .withIndex("by_owner_status", (q) =>
+            q.eq("ownerId", userId).eq("status", status),
+          )
+          .collect()
+      : ctx.db
+          .query("borrowRequests")
+          .withIndex("by_borrower_status", (q) =>
+            q.eq("borrowerId", userId).eq("status", status),
+          )
+          .collect();
+
+  const found = [
+    ...(await recent().order("desc").take(LIST_LIMIT)),
+    ...(await open("pending")),
+    ...(await open("approved")),
+  ];
+  return [...new Map(found.map((r) => [r._id, r])).values()].sort(
+    (a, b) => b._creationTime - a._creationTime,
+  );
+}
 
 function withActions(
   ctx: QueryCtx,
@@ -145,11 +234,15 @@ function withActions(
   viewerId: Id<"users">,
   today: string,
 ) {
+  const loansOf = loanLookup(ctx);
   return Promise.all(
-    requests.map(async (request) => ({
-      ...(await requestView(ctx, request, today)),
-      ...requestActions(request, viewerId, today),
-    })),
+    requests.map(async (request) => {
+      const loans = await loansOf(request.toolId);
+      return {
+        ...(await requestView(ctx, request, loans, today)),
+        ...requestActions(request, loans, viewerId, today),
+      };
+    }),
   );
 }
 
@@ -158,11 +251,7 @@ export const listMine = authedQuery({
   args: { today: v.string() },
   handler: async (ctx, args) => {
     const today = requireDate(args.today);
-    const requests = await ctx.db
-      .query("borrowRequests")
-      .withIndex("by_borrower", (q) => q.eq("borrowerId", ctx.user._id))
-      .order("desc")
-      .take(LIST_LIMIT);
+    const requests = await requestsFor(ctx, "borrower", ctx.user._id);
     return await withActions(ctx, requests, ctx.user._id, today);
   },
 });
@@ -172,11 +261,7 @@ export const listIncoming = authedQuery({
   args: { today: v.string() },
   handler: async (ctx, args) => {
     const today = requireDate(args.today);
-    const requests = await ctx.db
-      .query("borrowRequests")
-      .withIndex("by_owner", (q) => q.eq("ownerId", ctx.user._id))
-      .order("desc")
-      .take(LIST_LIMIT);
+    const requests = await requestsFor(ctx, "owner", ctx.user._id);
     return await withActions(ctx, requests, ctx.user._id, today);
   },
 });
