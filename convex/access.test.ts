@@ -72,7 +72,9 @@ describe("users.store", () => {
 
   test("falls back when the name claim is blank", async () => {
     const t = setup();
-    await t.withIdentity({ ...ada, name: " " }).mutation(api.users.store, {});
+    await t
+      .withIdentity({ ...ada, name: " " })
+      .mutation(api.users.store, {});
 
     const me = await t.withIdentity(ada).query(api.users.me, {});
     expect(me?.name).toBe("Neighbor");
@@ -144,9 +146,9 @@ describe("function wrappers", () => {
     await expect(user.query(asQuery("adminQuery"), {})).rejects.toThrow(
       "forbidden",
     );
-    await expect(
-      user.mutation(asMutation("adminMutation"), {}),
-    ).rejects.toThrow("forbidden");
+    await expect(user.mutation(asMutation("adminMutation"), {})).rejects.toThrow(
+      "forbidden",
+    );
   });
 
   test("allow admins into admin functions", async () => {

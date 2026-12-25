@@ -110,6 +110,29 @@ describe("pagination", () => {
   });
 });
 
+describe("split pages", () => {
+  test("honors the end cursor the client sends for a split page", async () => {
+    const { t, owner } = await setupWorld();
+    for (let i = 0; i < 9; i++) {
+      await owner.mutation(api.tools.create, details);
+    }
+    const page = (paginationOpts: {
+      numItems: number;
+      cursor: string | null;
+      endCursor?: string;
+    }) => t.query(api.tools.listPublic, { today: TODAY, paginationOpts });
+
+    const first = await page({ numItems: 8, cursor: null });
+    const reread = await page({
+      numItems: 2,
+      cursor: null,
+      endCursor: first.continueCursor,
+    });
+    expect(reread.page).toHaveLength(8);
+    expect(reread.continueCursor).toBe(first.continueCursor);
+  });
+});
+
 describe("editing tools", () => {
   test("trims input and enforces lengths", async () => {
     const { owner } = await setupWorld();
