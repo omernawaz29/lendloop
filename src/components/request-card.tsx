@@ -87,13 +87,12 @@ export function RequestCard({
           </Button>
         )}
         {request.canDecline && (
-          <Button
+          <ConfirmButton
             variant="secondary"
-            disabled={pending}
-            onClick={() => run(() => decline({ requestId }))}
-          >
-            Decline
-          </Button>
+            label="Decline"
+            question={`Decline ${request.borrowerName}'s request for ${request.toolName}? This cannot be undone.`}
+            onConfirm={() => decline({ requestId })}
+          />
         )}
         {request.canMarkReturned && (
           <ConfirmButton

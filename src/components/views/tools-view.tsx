@@ -35,7 +35,10 @@ export function ToolsView() {
   const pathname = usePathname();
   // Kept in the URL so that a filtered view can be shared and reloaded.
   const param = useSearchParams().get("category") ?? "";
-  const category = param in CATEGORY_LABELS ? (param as Category) : undefined;
+  // `in` would also accept inherited keys such as "toString".
+  const category = Object.hasOwn(CATEGORY_LABELS, param)
+    ? (param as Category)
+    : undefined;
 
   const { results, status, loadMore } = usePaginatedQuery(
     api.tools.list,

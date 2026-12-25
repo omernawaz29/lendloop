@@ -19,11 +19,17 @@ export function ConfirmButton({
   variant?: ComponentProps<typeof Button>["variant"];
 }) {
   const [open, setOpen] = useState(false);
-  const { run, pending, error } = useAction();
+  const { run, reset, pending, error } = useAction();
 
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)}>
+      <Button
+        variant={variant}
+        onClick={() => {
+          reset();
+          setOpen(true);
+        }}
+      >
         {label}
       </Button>
       {open && (

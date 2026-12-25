@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ConvexError } from "convex/values";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { ConfirmButton } from "./confirm-button";
 import { PagedList } from "./paged-list";
 import { RequestForm } from "./request-form";
 import { ToolForm } from "./tool-form";
@@ -76,6 +77,33 @@ describe("RequestForm", () => {
     expect((screen.getByLabelText("Until") as HTMLInputElement).value).toBe(
       "2027-03-20",
     );
+  });
+});
+
+describe("ConfirmButton", () => {
+  test("forgets an earlier failure when reopened", async () => {
+    // jsdom does not implement the dialog methods.
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    HTMLDialogElement.prototype.close = vi.fn();
+    render(
+      <ConfirmButton
+        label="Remove"
+        question="Remove it?"
+        onConfirm={() =>
+          Promise.reject(new ConvexError({ code: "tool_on_loan" }))
+        }
+      />,
+    );
+    const hidden = { hidden: true };
+    const click = (name: string) =>
+      fireEvent.click(screen.getByRole("button", { name, ...hidden }));
+
+    click("Remove");
+    click("Confirm");
+    await screen.findByRole("alert", hidden);
+    click("Keep as is");
+    click("Remove");
+    expect(screen.queryByRole("alert", hidden)).toBeNull();
   });
 });
 
