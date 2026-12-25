@@ -8,13 +8,13 @@ import {
   customMutation,
   customQuery,
 } from "convex-helpers/server/customFunctions";
-import { ConvexError } from "convex/values";
 import {
   mutation,
   query,
   type MutationCtx,
   type QueryCtx,
 } from "../_generated/server";
+import { appError } from "./errors";
 
 export async function findCurrentUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -29,13 +29,13 @@ export async function findCurrentUser(ctx: QueryCtx | MutationCtx) {
 
 async function requireUser(ctx: QueryCtx | MutationCtx) {
   const user = await findCurrentUser(ctx);
-  if (!user) throw new ConvexError({ code: "unauthenticated" });
+  if (!user) throw appError("unauthenticated");
   return user;
 }
 
 async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   const user = await requireUser(ctx);
-  if (user.role !== "admin") throw new ConvexError({ code: "forbidden" });
+  if (user.role !== "admin") throw appError("forbidden");
   return user;
 }
 
