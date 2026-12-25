@@ -4,17 +4,17 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
-process.chdir(new URL("..", import.meta.url).pathname.replace(/^\/(\w:)/, "$1"));
+process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 
 const ENV_FILE = ".env";
 if (!existsSync(ENV_FILE)) copyFileSync(".env.example", ENV_FILE);
 
+// Parsed the way Next.js and Compose read it: quotes and comments removed.
 function read(name) {
-  const match = readFileSync(ENV_FILE, "utf8").match(
-    new RegExp(`^${name}=(.*)$`, "m"),
-  );
-  return match?.[1].trim() ?? "";
+  return parseEnv(readFileSync(ENV_FILE, "utf8"))[name]?.trim() ?? "";
 }
 
 function write(name, value) {
