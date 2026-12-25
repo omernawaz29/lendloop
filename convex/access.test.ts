@@ -20,7 +20,7 @@ const probes = {
 };
 
 const modules = {
-  ...import.meta.glob(["./**/*.{js,ts}", "!./**/*.{test,d}.ts"]),
+  ...import.meta.glob(["./**/*.{js,ts}", "!./**/*.{test,setup,d}.ts"]),
   "./probes.ts": async () => probes,
 };
 

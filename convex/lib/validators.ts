@@ -24,6 +24,8 @@ export const requestStatus = v.union(
   v.literal("declined"),
   v.literal("cancelled"),
   v.literal("returned"),
+  // Approved, but never handed over because an earlier loan was still out.
+  v.literal("unfulfilled"),
 );
 
 export const eventKind = v.union(

@@ -28,7 +28,7 @@ export default defineSchema({
     description: v.string(),
     archivedAt: v.optional(v.number()),
   })
-    .index("by_owner", ["ownerId"])
+    .index("by_owner", ["ownerId", "archivedAt"])
     .index("by_archived_category", ["archivedAt", "category"]),
 
   borrowRequests: defineTable({
@@ -40,10 +40,14 @@ export default defineSchema({
     status: requestStatus,
     decidedAt: v.optional(v.number()),
     returnedAt: v.optional(v.number()),
+    // Set when an earlier loan was returned only after this one had started.
+    heldUpAt: v.optional(v.number()),
   })
     .index("by_tool_status", ["toolId", "status"])
     .index("by_borrower", ["borrowerId"])
+    .index("by_borrower_status", ["borrowerId", "status"])
     .index("by_owner", ["ownerId"])
+    .index("by_owner_status", ["ownerId", "status"])
     .index("by_status_end", ["status", "endDate"]),
 
   automationEvents: defineTable({

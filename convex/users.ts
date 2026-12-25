@@ -1,5 +1,6 @@
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
+import { appError } from "./lib/errors";
 import { findCurrentUser } from "./lib/functions";
 import { role } from "./lib/validators";
 
@@ -11,9 +12,9 @@ export const store = mutation({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new ConvexError({ code: "unauthenticated" });
+    if (!identity) throw appError("unauthenticated");
     if (!identity.email) {
-      throw new ConvexError({ code: "profile_incomplete" });
+      throw appError("profile_incomplete");
     }
 
     const profile = {
@@ -58,9 +59,9 @@ export const setRole = internalMutation({
       .withIndex("by_email", (q) => q.eq("email", args.email))
       .take(2);
     if (users.length !== 1) {
-      throw new ConvexError({
-        code: users.length === 0 ? "user_not_found" : "email_not_unique",
-      });
+      throw appError(
+        users.length === 0 ? "user_not_found" : "email_not_unique",
+      );
     }
     await ctx.db.patch(users[0]._id, { role: args.role });
   },
