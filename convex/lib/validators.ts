@@ -1,0 +1,44 @@
+import { v, type Infer } from "convex/values";
+
+export const role = v.union(v.literal("user"), v.literal("admin"));
+
+export const category = v.union(
+  v.literal("power_tools"),
+  v.literal("garden"),
+  v.literal("kitchen"),
+  v.literal("camping"),
+  v.literal("cleaning"),
+  v.literal("other"),
+);
+
+export const condition = v.union(
+  v.literal("new"),
+  v.literal("good"),
+  v.literal("fair"),
+  v.literal("worn"),
+);
+
+export const requestStatus = v.union(
+  v.literal("pending"),
+  v.literal("approved"),
+  v.literal("declined"),
+  v.literal("cancelled"),
+  v.literal("returned"),
+);
+
+export const eventKind = v.union(
+  v.literal("request_notification"),
+  v.literal("overdue_reminder"),
+);
+
+export const delivery = v.union(
+  v.literal("queued"),
+  v.literal("claimed"),
+  v.literal("sent"),
+  v.literal("failed"),
+);
+
+export type Role = Infer<typeof role>;
+export type Category = Infer<typeof category>;
+export type Condition = Infer<typeof condition>;
+export type RequestStatus = Infer<typeof requestStatus>;

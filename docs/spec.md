@@ -108,7 +108,7 @@ Removal archives the tool, so loan history is kept. Pending requests for it are 
 | `automationEvents` | `key`, `kind`, `requestId`, `recipientId`, `requestStatus?`, `reminderDate?`, `delivery`, `attempts`, `claimedAt?`, `sentAt?`, `lastError?` |
 | `automationErrors` | `executionId`, `workflow`, `node`, `message` |
 
-A user profile is created or updated from the Clerk token at sign-in. The token must carry the user's name and email.
+A user profile is created or updated from the Clerk token at sign-in. The token must carry the user's name and email, which are added as custom claims on the Clerk session token.
 
 `automationEvents` is both the delivery queue and the activity history. `delivery` is `queued`, `claimed`, `sent` or `failed`.
 
@@ -186,6 +186,8 @@ SMTP offers no exactly-once delivery: if n8n stops after sending and before repo
 | `/requests` | Signed in | Requests the user made, with cancel and activity |
 | `/incoming` | Signed in | Requests for the user's tools: approve, decline, mark returned, activity |
 | `/admin` | Admin | All loans, all listings, users, failed automation |
+
+Each signed-in page checks the session on the server and redirects signed-out visitors. This is for navigation; Convex enforces access to data.
 
 The design is deliberately plain and consistent:
 

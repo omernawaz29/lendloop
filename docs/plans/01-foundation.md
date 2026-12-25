@@ -34,7 +34,7 @@ Stop and reassess if any check fails.
 
 - `convex/auth.config.ts` using `CLERK_JWT_ISSUER_DOMAIN`
 - Providers: `ClerkProvider` and `ConvexProviderWithClerk`
-- `src/proxy.ts` with `clerkMiddleware`, redirecting signed-out visitors from signed-in routes
+- `src/proxy.ts` with `clerkMiddleware`. It does not protect routes by path, which Clerk has deprecated; signed-in pages check the session themselves (phase 3).
 - Header with sign-in and user button
 - `users.store` run on sign-in
 

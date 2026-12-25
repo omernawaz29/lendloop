@@ -1,0 +1,9 @@
+.git
+.github
+.next
+.convex
+node_modules
+.env*
+docs
+*.log
+requirements.txt

@@ -14,6 +14,7 @@
 
 ## Notes
 
+- Every signed-in page calls `auth.protect()` itself, not only the shared layout.
 - Tailwind 4 with no component library. Dialogs use the native `<dialog>` element.
 - Data comes from Convex hooks in client components; pages stay server components where possible.
 - The category filter is kept in the URL.
