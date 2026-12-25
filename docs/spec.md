@@ -187,6 +187,8 @@ SMTP offers no exactly-once delivery: if n8n stops after sending and before repo
 | `/incoming` | Signed in | Requests for the user's tools: approve, decline, mark returned, activity |
 | `/admin` | Admin | All loans, all listings, users, failed automation |
 
+Each signed-in page checks the session on the server and redirects signed-out visitors. This is for navigation; Convex enforces access to data.
+
 The design is deliberately plain and consistent:
 
 - Responsive from 360 px wide
