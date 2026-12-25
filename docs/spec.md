@@ -48,6 +48,7 @@ All services except Clerk run in Docker Compose, with ports bound to `127.0.0.1`
 | Remove a listing | No | Own | Any |
 | Request to borrow | No | Others' tools | Others' tools |
 | Cancel a pending request | No | Own requests | Own requests |
+| Cancel an approved loan before it starts | No | Own requests or tools | Own requests or tools |
 | Approve or decline | No | Own tools | Own tools |
 | Mark returned | No | Own tools | Own tools |
 | See all loans | No | No | Yes |
@@ -83,7 +84,7 @@ The public page lists tools that are not removed and not on loan.
 
 ```
 pending ──approve──> approved ──mark returned──> returned
-   ├──decline──> declined
+   ├──decline──> declined   └──cancel (before start)──> cancelled
    └──cancel───> cancelled
 ```
 
@@ -92,6 +93,9 @@ pending ──approve──> approved ──mark returned──> returned
 - A user cannot request their own tool, or hold two pending requests for overlapping dates on one tool.
 - A request cannot overlap an approved, unreturned loan. An overdue loan counts as occupying the tool until it is returned.
 - Approving a request declines every other pending request that overlaps it, in the same transaction.
+- Either side can cancel an approved loan before its start date. From the start date on, it ends only when the owner marks it returned.
+- A pending request whose end date has passed cannot be approved.
+- Queries take the current UTC date as an argument, so results are not cached past midnight. Changes to data use the server clock.
 - A loan is **overdue** when it is approved, unreturned and its end date is before today.
 
 ### Removing a listing
@@ -121,7 +125,7 @@ A user profile is created or updated from the Clerk token at sign-in. The token 
 | Created | Owner | `request:<requestId>:pending` |
 | Approved | Borrower | `request:<requestId>:approved` |
 | Declined, including automatically | Borrower | `request:<requestId>:declined` |
-| Cancelled | Owner | `request:<requestId>:cancelled` |
+| Cancelled | The other party | `request:<requestId>:cancelled` |
 | Returned | Borrower | `request:<requestId>:returned` |
 | Overdue, once per day | Borrower | `reminder:<requestId>:<YYYY-MM-DD>` |
 
@@ -184,7 +188,7 @@ SMTP offers no exactly-once delivery: if n8n stops after sending and before repo
 | `/tools` | Signed in | All tools with status, category filter, request form, Trusted Lender badge |
 | `/listings` | Signed in | The user's tools: add, edit, remove |
 | `/requests` | Signed in | Requests the user made, with cancel and activity |
-| `/incoming` | Signed in | Requests for the user's tools: approve, decline, mark returned, activity |
+| `/incoming` | Signed in | Requests for the user's tools: approve, decline, cancel an upcoming loan, mark returned, activity |
 | `/admin` | Admin | All loans, all listings, users, failed automation |
 
 Each signed-in page checks the session on the server and redirects signed-out visitors. This is for navigation; Convex enforces access to data.
