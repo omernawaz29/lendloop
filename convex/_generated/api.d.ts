@@ -15,6 +15,7 @@ import type * as lib_loans from "../lib/loans.js";
 import type * as lib_transitions from "../lib/transitions.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as lib_views from "../lib/views.js";
+import type * as requests from "../requests.js";
 import type * as tools from "../tools.js";
 import type * as users from "../users.js";
 
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   "lib/transitions": typeof lib_transitions;
   "lib/validators": typeof lib_validators;
   "lib/views": typeof lib_views;
+  requests: typeof requests;
   tools: typeof tools;
   users: typeof users;
 }>;
