@@ -10,6 +10,11 @@ Added
 - Pagination for the public tool list, the signed-in tool list, the user's listings and the admin user list, with at most 50 items a page. Before this, those lists stopped at 200 entries.
 - Component tests for form validation, error messages and list states.
 
+Fixed after browser testing
+
+- A long word in a tool name or description stretched the page far past the screen width.
+- Navigation links wrap on narrow screens instead of being cut off.
+
 Changed
 
 - A page of the public list can hold fewer items than requested, because tools on loan are removed after the page is read.
