@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     environment: "edge-runtime",
     // Component tests opt into a DOM with a `@vitest-environment` comment.
-    include: ["convex/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["convex/**/*.test.ts", "src/**/*.test.{ts,tsx}"],
     server: { deps: { inline: ["convex-test"] } },
   },
 });

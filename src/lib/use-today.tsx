@@ -28,6 +28,16 @@ function subscribe(onChange: () => void) {
 
 const dateOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
+/** The server's time, to the minute. */
+export function useNow() {
+  const serverNow = useContext(ServerNow);
+  if (serverNow === null) throw new Error("useNow needs a ServerClock");
+  const [offset] = useState(() => serverNow - Date.now());
+  const minute = (time: number) => Math.floor(time / 60_000) * 60_000;
+  const read = useCallback(() => minute(Date.now() + offset), [offset]);
+  return useSyncExternalStore(subscribe, read, () => minute(serverNow));
+}
+
 /**
  * Today's date in UTC by the server's clock, updating when the day changes. A
  * device with the wrong date would otherwise be refused or shown wrong labels.

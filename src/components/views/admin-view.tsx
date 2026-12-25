@@ -6,7 +6,9 @@ import { CATEGORY_LABELS } from "@/lib/labels";
 import { useAction } from "@/lib/use-action";
 import { useToday } from "@/lib/use-today";
 import { api } from "../../../convex/_generated/api";
+import { ActivityList } from "../activity-list";
 import { ConfirmButton } from "../confirm-button";
+import { FailedAutomation } from "../failed-automation";
 import { PAGE_SIZE, PagedList } from "../paged-list";
 import { StatusBadges } from "../request-card";
 import { Button } from "../ui/button";
@@ -28,6 +30,9 @@ function Loans() {
             {formatRange(loan.startDate, loan.endDate)}
           </span>
           <StatusBadges request={loan} />
+          <div className="w-full">
+            <ActivityList items={loan.activity} />
+          </div>
         </li>
       )}
     </PagedList>
@@ -126,6 +131,7 @@ export function AdminView() {
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold">Admin</h1>
       {[
+        ["Failed automation", <FailedAutomation key="failed" />],
         ["Loans", <Loans key="loans" />],
         ["Listings", <Listings key="listings" />],
         ["Users", <Users key="users" />],

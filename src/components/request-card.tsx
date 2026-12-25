@@ -6,6 +6,7 @@ import { formatRange } from "@/lib/dates";
 import { STATUS_LABELS } from "@/lib/labels";
 import { useAction } from "@/lib/use-action";
 import { api } from "../../convex/_generated/api";
+import { ActivityList } from "./activity-list";
 import { ConfirmButton } from "./confirm-button";
 import { Button } from "./ui/button";
 import { Badge, ErrorText, type Tone } from "./ui/feedback";
@@ -111,6 +112,7 @@ export function RequestCard({
         )}
       </div>
       <ErrorText>{error}</ErrorText>
+      <ActivityList items={request.activity} />
     </li>
   );
 }
