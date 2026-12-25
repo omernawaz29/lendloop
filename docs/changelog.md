@@ -10,6 +10,15 @@ Added
 - Pagination for the public tool list, the signed-in tool list, the user's listings and the admin user list, with at most 50 items a page. Before this, those lists stopped at 200 entries.
 - Component tests for form validation, error messages and list states.
 
+Fixed after code review
+
+- Paginated lists could skip or repeat items when a loaded page was split, because the end cursor was dropped.
+- A device with the wrong date crashed the public page. Screens now use the server's date, and every page has an error screen.
+- A category such as `toString` in the URL broke the tools page.
+- Declining a request now asks for confirmation.
+- A new account whose profile failed to save showed a spinner indefinitely.
+- A confirmation dialog reopened with the previous error.
+
 Fixed after browser testing
 
 - A long word in a tool name or description stretched the page far past the screen width.
