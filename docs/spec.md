@@ -108,7 +108,7 @@ Removal archives the tool, so loan history is kept. Pending requests for it are 
 | `automationEvents` | `key`, `kind`, `requestId`, `recipientId`, `requestStatus?`, `reminderDate?`, `delivery`, `attempts`, `claimedAt?`, `sentAt?`, `lastError?` |
 | `automationErrors` | `executionId`, `workflow`, `node`, `message` |
 
-A user profile is created or updated from the Clerk token at sign-in. The token must carry the user's name and email.
+A user profile is created or updated from the Clerk token at sign-in. The token must carry the user's name and email, which are added as custom claims on the Clerk session token.
 
 `automationEvents` is both the delivery queue and the activity history. `delivery` is `queued`, `claimed`, `sent` or `failed`.
 
