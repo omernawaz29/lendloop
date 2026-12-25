@@ -23,13 +23,22 @@ export function StoreUser() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
+    // A result that arrives after sign-out belongs to the previous session.
+    let stale = false;
     store().then(
-      () => setProblem(null),
-      (error) => setProblem(describe(error)),
+      () => {
+        if (!stale) setProblem(null);
+      },
+      (error) => {
+        if (!stale) setProblem(describe(error));
+      },
     );
+    return () => {
+      stale = true;
+    };
   }, [isAuthenticated, store]);
 
-  if (!problem) return null;
+  if (!isAuthenticated || !problem) return null;
   return (
     <p role="alert" className="bg-red-50 px-4 py-2 text-sm text-red-800">
       {problem}
