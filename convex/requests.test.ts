@@ -216,8 +216,7 @@ describe("a loan held up by an earlier one", () => {
   });
 
   test("once overdue after a late start, only the owner can close it", async () => {
-    const { owner, other, next, seenBy, giveBack, expire } =
-      await setupQueue();
+    const { owner, other, next, seenBy, giveBack, expire } = await setupQueue();
     passDays(12);
     await giveBack();
     passDays(5);

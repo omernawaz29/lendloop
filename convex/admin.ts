@@ -1,7 +1,9 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { requireDate } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { adminMutation, adminQuery } from "./lib/functions";
+import { boundedPage } from "./lib/pages";
 import { LIST_LIMIT, loanLookup, requestView } from "./lib/views";
 
 /** All current loans, and the most recent finished ones. */
@@ -30,15 +32,18 @@ export const listLoans = adminQuery({
 });
 
 export const listUsers = adminQuery({
-  args: {},
-  handler: async (ctx) => {
-    const users = await ctx.db.query("users").take(LIST_LIMIT);
-    return users.map((user) => ({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, args) => {
+    const result = await ctx.db
+      .query("users")
+      .paginate(boundedPage(args.paginationOpts));
+    const page = result.page.map((user) => ({
       id: user._id,
       name: user.name,
       role: user.role,
       trustedLender: user.trustedLender,
     }));
+    return { ...result, page };
   },
 });
 

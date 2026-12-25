@@ -1,5 +1,8 @@
 import { v, type Infer } from "convex/values";
 
+export const NAME_MAX = 80;
+export const DESCRIPTION_MAX = 500;
+
 export const role = v.union(v.literal("user"), v.literal("admin"));
 
 export const category = v.union(

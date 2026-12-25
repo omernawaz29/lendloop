@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { v, type ObjectType } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
@@ -6,8 +7,13 @@ import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { activeLoans, availability } from "./lib/loans";
 import { declinePending } from "./lib/transitions";
-import { category, condition } from "./lib/validators";
-import { LIST_LIMIT } from "./lib/views";
+import { boundedPage } from "./lib/pages";
+import {
+  category,
+  condition,
+  DESCRIPTION_MAX,
+  NAME_MAX,
+} from "./lib/validators";
 
 const details = {
   name: v.string(),
@@ -19,8 +25,8 @@ const details = {
 function cleanDetails(input: ObjectType<typeof details>) {
   const name = input.name.trim();
   const description = input.description.trim();
-  if (name.length < 1 || name.length > 80) throw appError("invalid_name");
-  if (description.length < 1 || description.length > 500) {
+  if (name.length < 1 || name.length > NAME_MAX) throw appError("invalid_name");
+  if (description.length < 1 || description.length > DESCRIPTION_MAX) {
     throw appError("invalid_description");
   }
   return {
@@ -39,40 +45,47 @@ async function requireListedTool(ctx: MutationCtx, toolId: Id<"tools">) {
 
 /** The only unauthenticated listing: name and category, nothing else. */
 export const listPublic = query({
-  args: { today: v.string() },
+  args: { today: v.string(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const today = requireNearToday(args.today);
-    const tools = await ctx.db
+    const result = await ctx.db
       .query("tools")
       .withIndex("by_archived_category", (q) => q.eq("archivedAt", undefined))
-      .take(LIST_LIMIT);
+      .order("desc")
+      .paginate(boundedPage(args.paginationOpts));
 
+    // A page can come back short, because tools on loan are dropped from it.
     const listed = [];
-    for (const tool of tools) {
+    for (const tool of result.page) {
       const loans = await activeLoans(ctx, tool._id);
       if (availability(loans, today) !== "on_loan") {
         listed.push({ name: tool.name, category: tool.category });
       }
     }
-    return listed;
+    return { ...result, page: listed };
   },
 });
 
 export const list = authedQuery({
-  args: { today: v.string(), category: v.optional(category) },
+  args: {
+    today: v.string(),
+    category: v.optional(category),
+    paginationOpts: paginationOptsValidator,
+  },
   handler: async (ctx, args) => {
     const today = requireDate(args.today);
     const wanted = args.category;
-    const tools = await ctx.db
+    const result = await ctx.db
       .query("tools")
       .withIndex("by_archived_category", (q) => {
         const listed = q.eq("archivedAt", undefined);
         return wanted ? listed.eq("category", wanted) : listed;
       })
-      .take(LIST_LIMIT);
+      .order("desc")
+      .paginate(boundedPage(args.paginationOpts));
 
-    return await Promise.all(
-      tools.map(async (tool) => {
+    const page = await Promise.all(
+      result.page.map(async (tool) => {
         const owner = await ctx.db.get(tool.ownerId);
         return {
           id: tool._id,
@@ -87,23 +100,24 @@ export const list = authedQuery({
         };
       }),
     );
+    return { ...result, page };
   },
 });
 
 export const listMine = authedQuery({
-  args: { today: v.string() },
+  args: { today: v.string(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const today = requireDate(args.today);
-    const tools = await ctx.db
+    const result = await ctx.db
       .query("tools")
       .withIndex("by_owner", (q) =>
         q.eq("ownerId", ctx.user._id).eq("archivedAt", undefined),
       )
       .order("desc")
-      .take(LIST_LIMIT);
+      .paginate(boundedPage(args.paginationOpts));
 
-    return await Promise.all(
-      tools.map(async (tool) => ({
+    const page = await Promise.all(
+      result.page.map(async (tool) => ({
         id: tool._id,
         name: tool.name,
         category: tool.category,
@@ -112,6 +126,7 @@ export const listMine = authedQuery({
         availability: availability(await activeLoans(ctx, tool._id), today),
       })),
     );
+    return { ...result, page };
   },
 });
 

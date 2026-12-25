@@ -11,6 +11,7 @@ const modules = import.meta.glob([
 ]);
 
 export const TODAY = "2027-03-10";
+export const FIRST_PAGE = { paginationOpts: { numItems: 50, cursor: null } };
 
 export function useFixedClock() {
   vi.useFakeTimers({ toFake: ["Date"] });
