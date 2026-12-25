@@ -23,6 +23,7 @@
 | `n8n/workflows/request-notification.json` | Webhook with raw body, verify, claim, email, result, respond |
 | `n8n/workflows/overdue-reminders.json` | Schedule, fetch, per-item claim, email, result, fail at end if any failed |
 | `n8n/workflows/error-handler.json` | Error trigger, operations email, signed error record |
+| `n8n/workflows/signed-call.json` | Sign and send one call to Convex, used by the three above |
 | `scripts/n8n-setup.mjs` | Build credentials from `.env`, import, publish, delete the temporary file, restart n8n |
 | `scripts/check-workflows.mjs` | Fail on secret-like values or pinned data in exports |
 

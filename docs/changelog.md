@@ -2,6 +2,21 @@
 
 Changes, fixes and decisions made while building, in order. The [specification](spec.md) always describes current behavior; this file records how it got there.
 
+## Phase 4: Automation
+
+Added
+
+- Email notifications for each request change and for held-up and missed loans, daily overdue reminders and an error workflow.
+- Signed calls in both directions, claim-before-send idempotency and retries after 1, 5, 15 and 60 minutes.
+- Activity history on each loan, and an admin view of failed emails and workflow runs with resend.
+- A check in CI that exported workflows hold no secrets or pinned data.
+
+Changed from the plan
+
+- A fourth workflow signs and sends every call to Convex, so the signing logic exists once.
+- The bootstrap script now also imports and publishes the n8n workflows (`npm run n8n:setup` repeats that step alone).
+- The webhook payload includes `recipientRole`, so emails can be worded for the owner or the borrower.
+
 ## Phase 3: Application UI
 
 Added

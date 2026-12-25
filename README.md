@@ -24,4 +24,6 @@ Requires Node 24 or later, Docker, and a Clerk application with the Convex integ
 4. `npm run bootstrap` starts the services and deploys the backend.
 5. Run `npm run dev` and `npx convex dev` in two terminals, then open http://localhost:3000.
 
+Emails are caught by a local inbox at http://localhost:8025. n8n is at http://localhost:5678, and asks you to create a local account on first visit. After editing a workflow file, run `npm run n8n:setup`.
+
 To run the web app in Docker instead of step 5: `docker compose --profile web up -d --build`.
