@@ -8,7 +8,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "bootstrap": "node scripts/bootstrap.mjs"
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "check:workflows": "node scripts/check-workflows.mjs",
+    "n8n:setup": "node scripts/n8n-setup.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.15.3",
