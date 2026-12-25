@@ -331,6 +331,13 @@ describe("HTTP endpoints", () => {
       signedBody = body,
       secret = CALLBACK_SECRET,
       at = timestamp(),
+    }: {
+      body?: string;
+      method?: string;
+      signedPath?: string;
+      signedBody?: string;
+      secret?: string;
+      at?: string;
     } = {},
   ) {
     const { t } = await world();
