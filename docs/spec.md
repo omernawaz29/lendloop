@@ -114,12 +114,12 @@ Removal archives the tool, so loan history is kept. Pending requests for it are 
 | `users` | `tokenIdentifier`, `name`, `email`, `role`, `trustedLender` |
 | `tools` | `ownerId`, `name`, `category`, `condition`, `description`, `archivedAt?` |
 | `borrowRequests` | `toolId`, `ownerId`, `borrowerId`, `startDate`, `endDate`, `status`, `decidedAt?`, `returnedAt?`, `heldUpAt?` |
-| `automationEvents` | `key`, `kind`, `requestId`, `recipientId`, `requestStatus?`, `reminderDate?`, `delivery`, `attempts`, `claimedAt?`, `sentAt?`, `lastError?` |
+| `automationEvents` | `key`, `kind`, `requestId`, `recipientId`, `notice?`, `reminderDate?`, `delivery`, `attempts`, `claimedAt?`, `claimedBy?`, `sentAt?`, `lastError?` |
 | `automationErrors` | `executionId`, `workflow`, `node`, `message` |
 
 A user profile is created or updated from the Clerk token at sign-in. The token must carry the user's name and email, which are added as custom claims on the Clerk session token.
 
-`automationEvents` is both the delivery queue and the activity history. `delivery` is `queued`, `claimed`, `sent` or `failed`.
+`automationEvents` is both the delivery queue and the activity history. `delivery` is `queued`, `claimed`, `sent`, `failed` or `skipped`. A notification that no longer matches its request is `skipped` instead of sent. So is a failed reminder once a later one replaces it or the loan closes.
 
 ## 6. Automation
 
@@ -157,11 +157,11 @@ The receiver recomputes the signature over the raw body, compares in constant ti
 | Endpoint | Purpose | Response |
 |---|---|---|
 | `GET /automation/overdue` | Overdue loans with no reminder sent today | `{ items: [{ key, toolName, endDate, daysOverdue, recipientName, recipientEmail }] }` |
-| `POST /automation/events/claim` | `{ key }`: reserve an event before sending | `{ claimed: true }`, or `{ claimed: false, reason }` |
+| `POST /automation/events/claim` | `{ key, runId? }`: reserve an event before sending. The same run may claim again if it lost the reply | `{ claimed: true }`, or `{ claimed: false, reason }` |
 | `POST /automation/events/result` | `{ key, ok, error? }`: record the outcome | `{ delivery }` |
 | `POST /automation/errors` | `{ executionId, workflow, node, message }` | `{ recorded }` |
 
-The notification webhook body carries `key`, `status`, `toolName`, `startDate`, `endDate`, `recipientName`, `recipientEmail` and, where relevant, `otherPartyName`. Payloads contain no user IDs and no other personal data.
+The notification webhook body carries `key`, `status`, `toolName`, `startDate`, `endDate`, `recipientName`, `recipientEmail`, `recipientRole` (`owner` or `borrower`) and `otherPartyName`. Payloads contain no user IDs and no other personal data.
 
 ### 6.4 Idempotency
 
@@ -180,12 +180,16 @@ SMTP offers no exactly-once delivery: if n8n stops after sending and before repo
 | Request notification | Webhook | Verify signature, claim, send email, report result. Respond `200` when sent or already sent, otherwise a non-2xx status |
 | Overdue reminders | Daily schedule | Fetch overdue loans; claim, send and report each one. One failure does not stop the others, but the run ends as failed |
 | Error handler | Any failed workflow | Email the operations address, then record the error in Convex. The email does not depend on Convex |
+| Signed call to Convex | Called by the others | Sign a request and send it, retrying on failure |
+
+The reminder schedule runs at 09:00 UTC. Held-up and lapsed loans are found by a daily Convex job at 00:05 UTC.
 
 ### 6.6 Failure handling
 
 - n8n HTTP and email steps retry on failure.
 - Convex retries a failed webhook after 1, 5, 15 and 60 minutes. After the fifth attempt the event is `failed`.
-- Admins see failed events and workflow errors in the app and can queue a failed notification again.
+- Admins see failed events and workflow errors in the app and can queue a failed notification again. A failed reminder is picked up by the next daily run.
+- Each failed attempt is a failed workflow run, so a long outage produces one operations email per attempt.
 
 ## 7. User interface
 

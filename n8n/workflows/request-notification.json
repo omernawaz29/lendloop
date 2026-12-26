@@ -1,0 +1,622 @@
+{
+  "id": "lendloopRequest1",
+  "name": "LendLoop: request notification",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "lendloopErrors01"
+  },
+  "nodes": [
+    {
+      "id": "node-1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "lendloop-request"
+    },
+    {
+      "id": "node-2",
+      "name": "Raw body",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "data",
+        "destinationKey": "raw",
+        "options": {}
+      }
+    },
+    {
+      "id": "node-3",
+      "name": "Expected signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $('Webhook').item.json.headers['x-lendloop-timestamp'] }}.{{ $json.raw }}",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopVerify01",
+          "name": "LendLoop webhook secret"
+        }
+      }
+    },
+    {
+      "id": "node-4",
+      "name": "Verify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const headers = $('Webhook').first().json.headers;\nconst { raw, expected } = $input.first().json;\nconst given = headers['x-lendloop-signature'] ?? '';\nconst wanted = `sha256=${expected}`;\n// Compare every character, so timing does not reveal how much matched.\nlet difference = given.length ^ wanted.length;\nfor (let i = 0; i < wanted.length; i++) {\n  difference |= wanted.charCodeAt(i) ^ (given.charCodeAt(i) || 0);\n}\nconst age = Math.abs(Date.now() / 1000 - Number(headers['x-lendloop-timestamp']));\nconst valid = difference === 0 && age <= 300;\nreturn [{ json: { valid, payload: valid ? JSON.parse(raw) : null } }];\n"
+      }
+    },
+    {
+      "id": "node-5",
+      "name": "Signature valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-6",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\": 401}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "node-7",
+      "name": "Claim request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { method: 'POST', path: '/automation/events/claim', body: JSON.stringify({ key: $json.payload.key, runId: $execution.id }) } }];\n"
+      }
+    },
+    {
+      "id": "node-8",
+      "name": "Claim",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lendloopCall0001",
+          "mode": "id"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-9",
+      "name": "Claimed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.claimed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-10",
+      "name": "Already sent",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.reason === 'sent' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-11",
+      "name": "Already done",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\": 200}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "node-12",
+      "name": "Try later",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        360
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\": 409}",
+        "options": {
+          "responseCode": 409
+        }
+      }
+    },
+    {
+      "id": "node-13",
+      "name": "Compose",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const p = $('Verify').first().json.payload;\nconst dates = p.startDate === p.endDate ? p.startDate : `${p.startDate} to ${p.endDate}`;\nconst owner = p.recipientRole === 'owner';\nconst messages = {\n  pending: ['New borrow request', `${p.otherPartyName} has asked to borrow your ${p.toolName} on ${dates}.`],\n  approved: ['Request approved', `${p.otherPartyName} approved your request to borrow ${p.toolName} on ${dates}.`],\n  declined: ['Request declined', `Your request to borrow ${p.toolName} on ${dates} was declined.`],\n  cancelled: ['Request cancelled', `${p.otherPartyName} cancelled the request for ${p.toolName} on ${dates}.`],\n  returned: ['Loan closed', `${p.otherPartyName} marked ${p.toolName} as returned. Thank you.`],\n  blocked: ['Loan held up', owner\n    ? `${p.toolName} is still out on an earlier loan, so it cannot yet go to ${p.otherPartyName} (${dates}). Either of you can cancel in LendLoop.`\n    : `${p.toolName} has not been returned from an earlier loan, so it cannot yet be handed to you (${dates}). Either of you can cancel in LendLoop.`],\n  unfulfilled: ['Loan did not happen', `The loan of ${p.toolName} on ${dates} never went ahead, because an earlier loan was not returned in time.`],\n};\nconst [subject, line] = messages[p.status];\nreturn [{ json: { to: p.recipientEmail, subject: `LendLoop: ${subject}`, text: `Hello ${p.recipientName},\\n\\n${line}\\n\\nLendLoop` } }];\n"
+      }
+    },
+    {
+      "id": "node-14",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <notifications@lendloop.test>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "node-15",
+      "name": "Sent result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { method: 'POST', path: '/automation/events/result', body: JSON.stringify({ key: $('Verify').first().json.payload.key, ok: true }) } }];\n"
+      }
+    },
+    {
+      "id": "node-16",
+      "name": "Report sent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lendloopCall0001",
+          "mode": "id"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-17",
+      "name": "Done",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\": 200}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "node-18",
+      "name": "Failed result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        180
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { method: 'POST', path: '/automation/events/result', body: JSON.stringify({ key: $('Verify').first().json.payload.key, ok: false, error: String($input.first().json.error?.message ?? $input.first().json.error ?? 'Email failed') }) } }];\n"
+      }
+    },
+    {
+      "id": "node-19",
+      "name": "Report failure",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        180
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lendloopCall0001",
+          "mode": "id"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "node-20",
+      "name": "Send failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\": 502}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "node-21",
+      "name": "Mark run failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2860,
+        180
+      ],
+      "parameters": {
+        "errorMessage": "The notification email could not be sent."
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Raw body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Raw body": {
+      "main": [
+        [
+          {
+            "node": "Expected signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expected signature": {
+      "main": [
+        [
+          {
+            "node": "Verify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify": {
+      "main": [
+        [
+          {
+            "node": "Signature valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid": {
+      "main": [
+        [
+          {
+            "node": "Claim request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim request": {
+      "main": [
+        [
+          {
+            "node": "Claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim": {
+      "main": [
+        [
+          {
+            "node": "Claimed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claimed": {
+      "main": [
+        [
+          {
+            "node": "Compose",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Already sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already sent": {
+      "main": [
+        [
+          {
+            "node": "Already done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Try later",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Sent result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Failed result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sent result": {
+      "main": [
+        [
+          {
+            "node": "Report sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report sent": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed result": {
+      "main": [
+        [
+          {
+            "node": "Report failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report failure": {
+      "main": [
+        [
+          {
+            "node": "Send failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send failed": {
+      "main": [
+        [
+          {
+            "node": "Mark run failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}

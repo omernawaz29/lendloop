@@ -1,0 +1,118 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop: error handler",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "node-1",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "node-2",
+      "name": "Email operations",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <notifications@lendloop.test>",
+        "toEmail": "ops@lendloop.test",
+        "subject": "=LendLoop automation failed: {{ $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "=Workflow: {{ $json.workflow.name }}\nNode: {{ $json.execution?.lastNodeExecuted ?? 'unknown' }}\nExecution: {{ $json.execution?.id ?? 'none' }}\nError: {{ $json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'unknown' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "node-3",
+      "name": "Error record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const data = $('Error Trigger').first().json;\nreturn [{ json: { method: 'POST', path: '/automation/errors', body: JSON.stringify({\n  executionId: String(data.execution?.id ?? `trigger-${Date.now()}`),\n  workflow: data.workflow?.name ?? 'unknown',\n  node: data.execution?.lastNodeExecuted ?? 'unknown',\n  message: data.execution?.error?.message ?? data.trigger?.error?.message ?? 'unknown',\n}) } }];\n"
+      }
+    },
+    {
+      "id": "node-4",
+      "name": "Record in LendLoop",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lendloopCall0001",
+          "mode": "id"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Email operations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email operations": {
+      "main": [
+        [
+          {
+            "node": "Error record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error record": {
+      "main": [
+        [
+          {
+            "node": "Record in LendLoop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}

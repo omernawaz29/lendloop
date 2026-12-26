@@ -14,6 +14,25 @@ export async function userName(ctx: QueryCtx, userId: Id<"users">) {
   return (await ctx.db.get(userId))?.name ?? "Neighbor";
 }
 
+/** The latest automated emails about a request, newest first. */
+async function activityOf(ctx: QueryCtx, requestId: Id<"borrowRequests">) {
+  const events = await ctx.db
+    .query("automationEvents")
+    .withIndex("by_request", (q) => q.eq("requestId", requestId))
+    .order("desc")
+    .take(5);
+  return await Promise.all(
+    events.map(async (event) => ({
+      id: event._id,
+      kind: event.kind,
+      notice: event.notice,
+      delivery: event.delivery,
+      recipientName: await userName(ctx, event.recipientId),
+      at: event.sentAt ?? event._creationTime,
+    })),
+  );
+}
+
 /** Reads each tool's active loans once per query. */
 export function loanLookup(ctx: QueryCtx) {
   const cache = new Map<Id<"tools">, ReturnType<typeof activeLoans>>();
@@ -43,6 +62,7 @@ export async function requestView(
     status: request.status,
     blocked: isBlocked(request, loans, today),
     overdue: isOverdue(request, loans, today),
+    activity: await activityOf(ctx, request._id),
   };
 }
 

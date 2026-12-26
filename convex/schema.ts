@@ -5,6 +5,7 @@ import {
   condition,
   delivery,
   eventKind,
+  notice,
   requestStatus,
   role,
 } from "./lib/validators";
@@ -55,11 +56,12 @@ export default defineSchema({
     kind: eventKind,
     requestId: v.id("borrowRequests"),
     recipientId: v.id("users"),
-    requestStatus: v.optional(requestStatus),
+    notice: v.optional(notice),
     reminderDate: v.optional(v.string()),
     delivery,
     attempts: v.number(),
     claimedAt: v.optional(v.number()),
+    claimedBy: v.optional(v.string()),
     sentAt: v.optional(v.number()),
     lastError: v.optional(v.string()),
   })

@@ -5,9 +5,9 @@ const crons = cronJobs();
 
 // Just after the UTC date changes.
 crons.daily(
-  "expire blocked loans",
+  "sweep blocked loans",
   { hourUTC: 0, minuteUTC: 5 },
-  internal.requests.expireBlocked,
+  internal.requests.sweepBlocked,
 );
 
 export default crons;

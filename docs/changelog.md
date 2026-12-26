@@ -2,6 +2,30 @@
 
 Changes, fixes and decisions made while building, in order. The [specification](spec.md) always describes current behavior; this file records how it got there.
 
+## Phase 4: Automation
+
+Added
+
+- Email notifications for each request change and for held-up and missed loans, daily overdue reminders and an error workflow.
+- Signed calls in both directions, claim-before-send idempotency and retries after 1, 5, 15 and 60 minutes.
+- Activity history on each loan, and an admin view of failed emails and workflow runs with resend.
+- A check in CI that exported workflows hold no secrets or pinned data.
+
+Fixed in review
+
+- Retries and resends no longer send a notification that has become untrue.
+- Failed reminders leave the admin list once replaced or the loan closes.
+- A lost claim reply no longer skips that day's reminder, and admins see the mail server's error rather than the webhook status.
+- Activity times stay correct in tabs left open.
+- `npm run n8n:setup` updates the signing secrets on both sides, removes its temporary secrets even after a failure, and sets file ownership for Linux and macOS hosts.
+- Setup now waits until n8n has registered the notification webhook before reporting success.
+
+Changed from the plan
+
+- A fourth workflow signs and sends every call to Convex, so the signing logic exists once.
+- The bootstrap script now also imports and publishes the n8n workflows (`npm run n8n:setup` repeats that step alone).
+- The webhook payload includes `recipientRole`, so emails can be worded for the owner or the borrower.
+
 ## Phase 3: Application UI
 
 Added

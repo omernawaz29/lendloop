@@ -13,6 +13,7 @@ import {
 } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
+import { notifyBoth } from "./lib/events";
 import { activeLoans, conflictsWithLoan, isBlocked } from "./lib/loans";
 import {
   changeStatus,
@@ -145,7 +146,7 @@ export const cancel = authedMutation({
     if (!requestActions(request, loans, ctx.user._id, today).canCancel) {
       throw appError("invalid_status");
     }
-    await changeStatus(ctx, request, "cancelled");
+    await changeStatus(ctx, request, "cancelled", ctx.user._id);
     if (request.status === "approved") {
       await releaseBlockedLoans(ctx, request.toolId, request.startDate, today);
     }
@@ -166,21 +167,25 @@ export const markReturned = authedMutation({
   },
 });
 
-/** Daily: closes blocked loans whose whole period has passed. */
-export const expireBlocked = internalMutation({
+/**
+ * Daily: closes blocked loans whose whole period has passed, and tells both
+ * people about loans that have just become blocked.
+ */
+export const sweepBlocked = internalMutation({
   args: {},
   handler: async (ctx) => {
     const today = currentDate();
-    const ended = await ctx.db
+    const approved = await ctx.db
       .query("borrowRequests")
-      .withIndex("by_status_end", (q) =>
-        q.eq("status", "approved").lt("endDate", today),
-      )
+      .withIndex("by_status_end", (q) => q.eq("status", "approved"))
       .collect();
-    for (const request of ended) {
+    for (const request of approved.filter((r) => r.startDate <= today)) {
       const loans = await activeLoans(ctx, request.toolId);
-      if (isBlocked(request, loans, today)) {
+      if (!isBlocked(request, loans, today)) continue;
+      if (request.endDate < today) {
         await changeStatus(ctx, request, "unfulfilled");
+      } else {
+        await notifyBoth(ctx, request, "blocked");
       }
     }
   },
