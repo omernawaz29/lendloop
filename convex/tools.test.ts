@@ -5,7 +5,10 @@ import schema from "./schema";
 import { FIRST_PAGE, setupWorld, TODAY, useFixedClock } from "./test.setup";
 
 beforeEach(useFixedClock);
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 const details = {
   name: "Tent",
@@ -91,6 +94,8 @@ describe("listing tools", () => {
 
 describe("pagination", () => {
   test("caps the page size and continues from the cursor", async () => {
+    // More listings than the daily limit allows one account.
+    vi.stubEnv("ALLOW_DEV_TOOLS", "true");
     const { t, owner } = await setupWorld();
     for (let i = 0; i < 59; i++) {
       await owner.mutation(api.tools.create, details);

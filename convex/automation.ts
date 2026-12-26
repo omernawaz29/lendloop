@@ -14,6 +14,7 @@ import { dropFailedReminders, findEvent } from "./lib/events";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { activeLoans, isBlocked, isOverdue } from "./lib/loans";
 import type { Notice } from "./lib/validators";
+import { plainText } from "./lib/text";
 import { userName } from "./lib/views";
 
 /** A claim older than this belongs to a run that died. */
@@ -55,10 +56,10 @@ export const overdue = internalQuery({
       const tool = await ctx.db.get(request.toolId);
       items.push({
         key,
-        toolName: tool?.name ?? "a tool",
+        toolName: plainText(tool?.name ?? "") || "a tool",
         endDate: request.endDate,
         daysOverdue: dayCount(request.endDate, today) - 1,
-        recipientName: borrower.name,
+        recipientName: plainText(borrower.name) || "Neighbor",
         recipientEmail: borrower.email,
       });
     }
@@ -195,16 +196,16 @@ export const prepare = internalMutation({
     return {
       key: event.key,
       status: event.notice,
-      toolName: tool?.name ?? "a tool",
+      toolName: plainText(tool?.name ?? "") || "a tool",
       startDate: request.startDate,
       endDate: request.endDate,
-      recipientName: recipient.name,
+      recipientName: plainText(recipient.name) || "Neighbor",
       recipientEmail: recipient.email,
       recipientRole: toOwner ? "owner" : "borrower",
-      otherPartyName: await userName(
-        ctx,
-        toOwner ? request.borrowerId : request.ownerId,
-      ),
+      otherPartyName:
+        plainText(
+          await userName(ctx, toOwner ? request.borrowerId : request.ownerId),
+        ) || "Neighbor",
     };
   },
 });

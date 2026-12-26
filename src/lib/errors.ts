@@ -8,7 +8,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   profile_incomplete: "Your account is missing an email address.",
   user_not_found: "That user was not found.",
   email_not_unique: "More than one user has that email address.",
-  invalid_name: "Enter a name of up to 80 characters.",
+  invalid_name: "Enter a name of up to 80 characters. Links are removed.",
   invalid_description: "Enter a description of up to 500 characters.",
   invalid_dates:
     "Check the dates: start within 90 days, and borrow for up to 30.",
@@ -16,6 +16,9 @@ const MESSAGES: Record<ErrorCode, string> = {
   own_tool: "You cannot borrow your own tool.",
   duplicate_request: "You already asked for this tool on some of those days.",
   too_many_requests: "You already have 3 pending requests for this tool.",
+  request_limit:
+    "You have sent too many borrow requests. Try again in an hour.",
+  listing_limit: "You have listed too many tools today. Try again tomorrow.",
   unavailable: "The tool is already lent on some of those days.",
   dates_passed: "The requested dates have passed.",
   tool_on_loan: "This tool has an approved loan, so it cannot be removed yet.",
