@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { sign, verify } from "./lib/signing";
+import { EXPIRY_BATCH } from "./requests";
 import { setupWorld, TODAY, useFixedClock } from "./test.setup";
 
 const CALLBACK_SECRET = "callback-secret";
@@ -132,6 +133,103 @@ describe("who is notified", () => {
         "unfulfilled:borrower Cara",
       ]),
     );
+  });
+});
+
+describe("held-up, unanswered and removed requests", () => {
+  const keysAndNames = async (sentTo: () => Promise<string[]>, word: string) =>
+    (await sentTo()).filter((line) => line.includes(word));
+
+  async function heldUp() {
+    const base = await world();
+    const out = await base.request(TODAY, "2027-03-11");
+    const next = await base.request("2027-03-13", "2027-03-22", base.other);
+    await base.approve(out);
+    await base.approve(next);
+    passDays(5);
+    return { ...base, out, next };
+  }
+
+  test("tells the waiting borrower once when the tool is back", async () => {
+    const { owner, out, sentTo } = await heldUp();
+    await owner.mutation(api.requests.markReturned, { requestId: out });
+    expect(await keysAndNames(sentTo, "ready")).toEqual(["ready Cara"]);
+  });
+
+  test("drops the tool-is-back email once the loan period is over", async () => {
+    const { t, owner, out, next, eventFor } = await heldUp();
+    await owner.mutation(api.requests.markReturned, { requestId: out });
+    passDays(30);
+    const fetcher = vi.fn(async () => Response.json({}));
+    vi.stubGlobal("fetch", fetcher);
+    const key = `ready:${next}`;
+    await t.action(internal.delivery.deliver, {
+      eventId: (await eventFor(key))._id,
+    });
+
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await eventFor(key)).delivery).toBe("skipped");
+  });
+
+  test("expires a large backlog in batches", async () => {
+    const { t, request, statusOf } = await world();
+    const first = await request(TODAY, "2027-03-11");
+    await t.run(async (ctx) => {
+      const { toolId, ownerId, borrowerId, startDate, endDate } =
+        (await ctx.db.get(first))!;
+      const copy = { toolId, ownerId, borrowerId, startDate, endDate };
+      for (let i = 0; i < EXPIRY_BATCH + 4; i++) {
+        await ctx.db.insert("borrowRequests", { ...copy, status: "pending" });
+      }
+    });
+    passDays(2);
+    const left = () =>
+      t.run(async (ctx) => {
+        const all = await ctx.db.query("borrowRequests").collect();
+        return all.filter((r) => r.status === "pending").length;
+      });
+
+    await t.mutation(internal.requests.expirePending, {});
+    expect(await left()).toBe(5);
+    await t.mutation(internal.requests.expirePending, {});
+    expect(await left()).toBe(0);
+    expect(await statusOf(first)).toBe("expired");
+  });
+
+  test("expires only requests whose dates have passed", async () => {
+    const { t, request, statusOf, sentTo, admin } = await world();
+    const stale = await request(TODAY, "2027-03-11");
+    const open = await request("2027-03-20", "2027-03-21");
+    passDays(2);
+    await t.mutation(internal.requests.expirePending, {});
+    await t.mutation(internal.requests.expirePending, {});
+
+    expect(await statusOf(stale)).toBe("expired");
+    expect(await statusOf(open)).toBe("pending");
+    expect(await keysAndNames(sentTo, "expired")).toEqual(["expired Ben"]);
+    expect(await admin.query(api.automation.failures, {})).toMatchObject({
+      events: [],
+    });
+  });
+
+  test("an admin removal cancels loans not handed over", async () => {
+    const { admin, toolId, out, next, statusOf, sentTo } = await heldUp();
+    await admin.mutation(api.tools.remove, { toolId });
+
+    expect(await statusOf(out)).toBe("approved");
+    expect(await statusOf(next)).toBe("cancelled");
+    expect(await keysAndNames(sentTo, "removed")).toEqual([
+      "removed:owner Olive",
+      "removed:borrower Cara",
+    ]);
+  });
+
+  test("an admin removal cancels upcoming loans", async () => {
+    const { admin, toolId, request, approve, statusOf } = await world();
+    const upcoming = await request("2027-03-20", "2027-03-21");
+    await approve(upcoming);
+    await admin.mutation(api.tools.remove, { toolId });
+    expect(await statusOf(upcoming)).toBe("cancelled");
   });
 });
 

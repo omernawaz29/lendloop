@@ -2,11 +2,11 @@ import { paginationOptsValidator } from "convex/server";
 import { v, type ObjectType } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
-import { requireDate, requireNearToday } from "./lib/dates";
+import { currentDate, requireDate, requireNearToday } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { activeLoans, availability } from "./lib/loans";
-import { declinePending } from "./lib/transitions";
+import { cancelForRemoval, declinePending } from "./lib/transitions";
 import { boundedPage } from "./lib/pages";
 import {
   category,
@@ -160,6 +160,8 @@ export const remove = authedMutation({
       throw appError("tool_on_loan");
     }
     await declinePending(ctx, toolId);
+    // Only an admin gets here with loans left: owners were refused above.
+    if (isAdmin) await cancelForRemoval(ctx, toolId, currentDate());
     await ctx.db.patch(toolId, { archivedAt: Date.now() });
   },
 });

@@ -27,6 +27,7 @@ export const STATUS_LABELS: Record<RequestStatus, string> = {
   cancelled: "Cancelled",
   returned: "Returned",
   unfulfilled: "Never handed over",
+  expired: "Expired",
 };
 
 export const AVAILABILITY_LABELS = {

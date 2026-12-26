@@ -51,12 +51,12 @@ export async function dropFailedReminders(
 export async function notifyBoth(
   ctx: MutationCtx,
   request: Doc<"borrowRequests">,
-  notice: "blocked" | "unfulfilled",
+  notice: "blocked" | "unfulfilled" | "removed",
 ) {
   const prefix =
     notice === "blocked"
       ? `blocked:${request._id}`
-      : `request:${request._id}:unfulfilled`;
+      : `request:${request._id}:${notice}`;
   for (const [side, recipientId] of [
     ["owner", request.ownerId],
     ["borrower", request.borrowerId],

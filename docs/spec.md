@@ -87,6 +87,7 @@ pending ──approve──> approved ──mark returned──> returned
    ├──decline──> declined   └──cancel (before start)──> cancelled
    └──cancel───> cancelled
 approved ──never handed over──> unfulfilled
+pending ──dates pass──> expired
 ```
 
 - Dates are whole days in UTC, written `YYYY-MM-DD`, with both ends included.
@@ -96,16 +97,16 @@ approved ──never handed over──> unfulfilled
 - A request cannot overlap an approved, unreturned loan. An overdue loan counts as occupying the tool until it is returned.
 - Approving a request declines every other pending request that overlaps it, in the same transaction.
 - Either side can cancel an approved loan before its start date. From the start date on, it ends only when the owner marks it returned.
-- A pending request whose end date has passed cannot be approved.
+- A pending request whose end date has passed cannot be approved. A daily job marks it `expired` and emails the borrower, working in batches.
 - **Blocked:** an approved loan whose start date has arrived while an earlier loan of the same tool is still out. It is not overdue, cannot be marked returned, and either side can cancel it. Both are emailed once.
 - **Unfulfilled:** a blocked loan whose whole period passes without being cancelled. A daily job closes it, as does a late return of the earlier loan.
-- If the earlier loan is returned within the blocked loan's period, that loan goes ahead for the remaining days. It can still be cancelled by either side, and after its end date by the owner only, because the borrower may have the tool.
+- If the earlier loan is returned within the blocked loan's period, that loan goes ahead for the remaining days. It can still be cancelled by either side, and after its end date by the owner only, because the borrower may have the tool. The borrower is emailed that the tool is back, unless the loan period ends before the email can be sent.
 - Queries take the current UTC date as an argument, so results are not cached past midnight. Changes to data use the server clock.
 - A loan is **overdue** when it is approved, unreturned and its end date is before today.
 
 ### Removing a listing
 
-Removal archives the tool, so loan history is kept. Pending requests for it are declined. An owner cannot remove a tool with an approved, unreturned loan. An admin can, and that loan stays visible and returnable.
+Removal archives the tool, so loan history is kept. Pending requests for it are declined. An owner cannot remove a tool with an approved, unreturned loan. An admin can. Loans not yet handed over (upcoming or blocked) are then cancelled and both sides emailed; a loan under way stays visible and returnable.
 
 ## 5. Data model
 
@@ -134,6 +135,9 @@ A user profile is created or updated from the Clerk token at sign-in. The token 
 | Returned | Borrower | `request:<requestId>:returned` |
 | Blocked by an earlier loan | Owner and borrower | `blocked:<requestId>:owner`, `blocked:<requestId>:borrower` |
 | Unfulfilled | Owner and borrower | `request:<requestId>:unfulfilled:owner`, `request:<requestId>:unfulfilled:borrower` |
+| Held-up tool returned | Borrower | `ready:<requestId>` |
+| Pending request expired | Borrower | `request:<requestId>:expired` |
+| Cancelled by an admin removing the listing | Owner and borrower | `request:<requestId>:removed:owner`, `request:<requestId>:removed:borrower` |
 | Overdue, once per day | Borrower | `reminder:<requestId>:<YYYY-MM-DD>` |
 
 ### 6.2 Signing
@@ -182,7 +186,7 @@ SMTP offers no exactly-once delivery: if n8n stops after sending and before repo
 | Error handler | Any failed workflow | Email the operations address, then record the error in Convex. The email does not depend on Convex |
 | Signed call to Convex | Called by the others | Sign a request and send it, retrying on failure |
 
-The reminder schedule runs at 09:00 UTC. Held-up and lapsed loans are found by a daily Convex job at 00:05 UTC.
+The reminder schedule runs at 09:00 UTC. Held-up and lapsed loans are found by a daily Convex job at 00:05 UTC, and unanswered requests are expired at 00:10 UTC.
 
 ### 6.6 Failure handling
 

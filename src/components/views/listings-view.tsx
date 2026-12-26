@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import {
@@ -26,6 +26,8 @@ export function ListingsView() {
     { today },
     { initialNumItems: PAGE_SIZE },
   );
+  // An admin can remove a lent tool, which also cancels loans.
+  const isAdmin = useQuery(api.users.me)?.role === "admin";
   const create = useMutation(api.tools.create);
   const update = useMutation(api.tools.update);
   const remove = useMutation(api.tools.remove);
@@ -66,7 +68,7 @@ export function ListingsView() {
               </Button>
               <ConfirmButton
                 label="Remove"
-                question={`Remove ${tool.name}? Pending requests for it will be declined.`}
+                question={`Remove ${tool.name}? Pending requests for it will be declined.${isAdmin ? " Loans not yet handed over will be cancelled." : ""}`}
                 onConfirm={() => remove({ toolId: tool.id })}
               />
             </div>

@@ -10,4 +10,10 @@ crons.daily(
   internal.requests.sweepBlocked,
 );
 
+crons.daily(
+  "expire unanswered requests",
+  { hourUTC: 0, minuteUTC: 10 },
+  internal.requests.expirePending,
+);
+
 export default crons;
