@@ -12,6 +12,7 @@ From an audit of the running stack.
 - Security headers and a content security policy were added.
 - The Convex backend and Mailpit no longer run as root. A one-time step changes the owner of an existing data volume.
 - `main` is protected on GitHub.
+- Fixed in review: long names are refused before they are processed, hidden characters no longer get links through, ordinary names are no longer cut or altered, long names with emoji no longer block sign-in, and profile picture previews are allowed by the content security policy.
 
 ## Lending gaps
 

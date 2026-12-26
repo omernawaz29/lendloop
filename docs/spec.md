@@ -229,7 +229,7 @@ The design is deliberately plain and consistent:
 ### Limits and input
 
 - One account can send 10 borrow requests per hour and create 20 listings per day. Cancelling or removing does not reset the count. The local test switch `ALLOW_DEV_TOOLS` turns the limits off; it is unset by default.
-- Tool and user names lose links, email addresses, line breaks, invisible characters and angle brackets, both when saved and again when put into an email. A name such as `example.com` is treated as a link.
+- Tool and user names are cleaned when saved and again when put into an email. Words that are plainly links or email addresses are removed, as are line breaks, angle brackets and invisible characters that reorder or split text. A bare `word.word` is kept with a space after the dot, so it cannot be linked. Other text is left as typed, and input over 320 characters is refused.
 - Sign-up is protected by Clerk's challenge for suspicious sign-ups (Cloudflare Turnstile), which is set in the Clerk dashboard.
 
 ### Hardening
