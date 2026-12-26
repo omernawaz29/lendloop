@@ -10,9 +10,10 @@ import {
 } from "./_generated/server";
 import { currentDate, dayCount } from "./lib/dates";
 import { appError } from "./lib/errors";
-import { findEvent } from "./lib/events";
+import { dropFailedReminders, findEvent } from "./lib/events";
 import { adminMutation, adminQuery } from "./lib/functions";
-import { activeLoans, isOverdue } from "./lib/loans";
+import { activeLoans, isBlocked, isOverdue } from "./lib/loans";
+import type { Notice } from "./lib/validators";
 import { userName } from "./lib/views";
 
 /** A claim older than this belongs to a run that died. */
@@ -76,6 +77,7 @@ async function createReminder(ctx: MutationCtx, key: string) {
   const loans = await activeLoans(ctx, request.toolId);
   if (!isOverdue(request, loans, today)) return null;
 
+  await dropFailedReminders(ctx, request._id);
   const eventId = await ctx.db.insert("automationEvents", {
     key,
     kind: "overdue_reminder",
@@ -90,20 +92,26 @@ async function createReminder(ctx: MutationCtx, key: string) {
 
 /** Reserves an event before it is sent, so two runs cannot both send it. */
 export const claim = internalMutation({
-  args: { key: v.string() },
-  handler: async (ctx, { key }) => {
+  args: { key: v.string(), runId: v.optional(v.string()) },
+  handler: async (ctx, { key, runId }) => {
     const event =
       (await findEvent(ctx, key)) ?? (await createReminder(ctx, key));
     if (!event) return { claimed: false, reason: "not_found" as const };
     if (event.delivery === "sent") {
       return { claimed: false, reason: "sent" as const };
     }
-    if (isClaimed(event)) {
+    if (event.delivery === "skipped") {
+      return { claimed: false, reason: "skipped" as const };
+    }
+    // A run whose reply was lost asks again; that is not a second sender.
+    const ownClaim = runId !== undefined && event.claimedBy === runId;
+    if (isClaimed(event) && !ownClaim) {
       return { claimed: false, reason: "in_progress" as const };
     }
     await ctx.db.patch(event._id, {
       delivery: "claimed",
       claimedAt: Date.now(),
+      claimedBy: runId,
     });
     return { claimed: true };
   },
@@ -129,11 +137,15 @@ export const reportResult = internalMutation({
       return { delivery: "sent" as const };
     }
     if (event.delivery !== "claimed") return { delivery: event.delivery };
-    // Convex retries notifications. A reminder waits for the next run.
+    // Convex retries notifications. A reminder waits for the next run, unless
+    // the loan has closed in the meantime.
+    const request = await ctx.db.get(event.requestId);
     const delivery =
       event.kind === "request_notification"
         ? ("queued" as const)
-        : ("failed" as const);
+        : request?.status === "approved"
+          ? ("failed" as const)
+          : ("skipped" as const);
     await ctx.db.patch(event._id, {
       delivery,
       lastError: error?.slice(0, 500),
@@ -142,8 +154,24 @@ export const reportResult = internalMutation({
   },
 });
 
-/** Everything the webhook needs, and no more. Null when nothing is to be sent. */
-export const notification = internalQuery({
+/** Whether what a notification says about its request still holds. */
+async function isCurrent(
+  ctx: MutationCtx,
+  request: Doc<"borrowRequests">,
+  notice: Notice,
+) {
+  if (notice !== "blocked") return request.status === notice;
+  const loans = await activeLoans(ctx, request.toolId);
+  return (
+    request.status === "approved" && isBlocked(request, loans, currentDate())
+  );
+}
+
+/**
+ * Starts a delivery attempt. Returns everything the webhook needs, and no
+ * more, or null when nothing is to be sent. An outdated event is closed.
+ */
+export const prepare = internalMutation({
   args: { eventId: v.id("automationEvents") },
   handler: async (ctx, { eventId }) => {
     const event = await ctx.db.get(eventId);
@@ -151,6 +179,12 @@ export const notification = internalQuery({
     const request = await ctx.db.get(event.requestId);
     const recipient = await ctx.db.get(event.recipientId);
     if (!request || !recipient) return null;
+    if (!(await isCurrent(ctx, request, event.notice))) {
+      await ctx.db.patch(eventId, { delivery: "skipped" });
+      return null;
+    }
+    // Whatever is recorded from here on belongs to this attempt.
+    await ctx.db.patch(eventId, { lastError: undefined });
     const toOwner = event.recipientId === request.ownerId;
     const tool = await ctx.db.get(request.toolId);
     return {
@@ -184,19 +218,17 @@ export const deliveryFailed = internalMutation({
   args: { eventId: v.id("automationEvents"), error: v.string() },
   handler: async (ctx, { eventId, error }) => {
     const event = await ctx.db.get(eventId);
-    if (!event || event.delivery === "sent") return;
+    if (!event) return;
+    if (event.delivery === "sent" || event.delivery === "skipped") return;
     const attempts = event.attempts + 1;
     const wait = RETRY_MINUTES[attempts - 1];
     await ctx.db.patch(eventId, {
       attempts,
       // Keep a claim that is still live: n8n may yet send and report.
       delivery:
-        wait === undefined
-          ? "failed"
-          : isClaimed(event)
-            ? "claimed"
-            : "queued",
-      lastError: error.slice(0, 500),
+        wait === undefined ? "failed" : isClaimed(event) ? "claimed" : "queued",
+      // n8n's own reason says more than the webhook's status code.
+      lastError: event.lastError ?? error.slice(0, 500),
     });
     if (wait !== undefined) {
       await ctx.scheduler.runAfter(wait * 60_000, internal.delivery.deliver, {
@@ -251,7 +283,10 @@ export const failures = adminQuery({
       .withIndex("by_delivery", (q) => q.eq("delivery", "failed"))
       .order("desc")
       .take(50);
-    const errors = await ctx.db.query("automationErrors").order("desc").take(20);
+    const errors = await ctx.db
+      .query("automationErrors")
+      .order("desc")
+      .take(20);
     return {
       events: await Promise.all(events.map((e) => failedView(ctx, e))),
       errors: errors.map((error) => ({
@@ -271,10 +306,7 @@ export const retry = adminMutation({
   handler: async (ctx, { eventId }) => {
     const event = await ctx.db.get(eventId);
     if (!event) throw appError("not_found");
-    if (
-      event.delivery !== "failed" ||
-      event.kind !== "request_notification"
-    ) {
+    if (event.delivery !== "failed" || event.kind !== "request_notification") {
       throw appError("invalid_status");
     }
     await ctx.db.patch(eventId, { delivery: "queued", attempts: 0 });

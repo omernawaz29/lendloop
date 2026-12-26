@@ -119,7 +119,9 @@ describe("who is notified", () => {
     passDays(10);
     await sweep();
     await sweep();
-    const blocked = (await sentTo()).filter((s) => /^(owner|borrower) /.test(s));
+    const blocked = (await sentTo()).filter((s) =>
+      /^(owner|borrower) /.test(s),
+    );
     expect(blocked).toEqual(["owner Olive", "borrower Cara"]);
 
     passDays(3);
@@ -268,6 +270,66 @@ describe("delivery", () => {
   });
 });
 
+describe("outdated notifications", () => {
+  async function send(base: Awaited<ReturnType<typeof world>>, key: string) {
+    const fetcher = vi.fn(async () => Response.json({}));
+    vi.stubGlobal("fetch", fetcher);
+    await base.t.action(internal.delivery.deliver, {
+      eventId: (await base.eventFor(key))._id,
+    });
+    return fetcher.mock.calls.length;
+  }
+
+  test("are closed instead of sent once the request has moved on", async () => {
+    const base = await world();
+    const requestId = await base.request(TODAY, "2027-03-12");
+    await base.borrower.mutation(api.requests.cancel, { requestId });
+    const key = `request:${requestId}:pending`;
+
+    expect(await send(base, key)).toBe(0);
+    expect((await base.eventFor(key)).delivery).toBe("skipped");
+    expect(await base.t.mutation(internal.automation.claim, { key })).toEqual({
+      claimed: false,
+      reason: "skipped",
+    });
+  });
+
+  test("include a held-up notice after the tool came back", async () => {
+    const base = await world();
+    const first = await base.request(TODAY, "2027-03-11");
+    const next = await base.request("2027-03-20", "2027-03-22", base.other);
+    await base.approve(first);
+    await base.approve(next);
+    passDays(10);
+    await base.t.mutation(internal.requests.sweepBlocked, {});
+    const key = `blocked:${next}:borrower`;
+    expect(await send(base, key)).toBe(1);
+
+    await base.owner.mutation(api.requests.markReturned, { requestId: first });
+    const ownerKey = `blocked:${next}:owner`;
+    expect(await send(base, ownerKey)).toBe(0);
+    expect((await base.eventFor(ownerKey)).delivery).toBe("skipped");
+  });
+
+  test("do not replace the reason n8n gave for a failure", async () => {
+    const base = await world();
+    const requestId = await base.request(TODAY, "2027-03-12");
+    const key = `request:${requestId}:pending`;
+    const eventId = (await base.eventFor(key))._id;
+    await base.t.mutation(internal.automation.claim, { key, runId: "1" });
+    await base.t.mutation(internal.automation.reportResult, {
+      key,
+      ok: false,
+      error: "Mailbox unavailable",
+    });
+    await base.t.mutation(internal.automation.deliveryFailed, {
+      eventId,
+      error: "Webhook answered 502",
+    });
+    expect((await base.eventFor(key)).lastError).toBe("Mailbox unavailable");
+  });
+});
+
 describe("overdue reminders", () => {
   async function lateLoan() {
     const base = await world();
@@ -307,6 +369,49 @@ describe("overdue reminders", () => {
     await t.mutation(internal.automation.reportResult, { key, ok: false });
     expect(await list()).toHaveLength(1);
     expect(await claim()).toEqual({ claimed: true });
+  });
+
+  test("lets the same run claim again, but no other", async () => {
+    const { t, key } = await lateLoan();
+    const claim = (runId: string) =>
+      t.mutation(internal.automation.claim, { key, runId });
+    expect(await claim("1")).toEqual({ claimed: true });
+    expect(await claim("1")).toEqual({ claimed: true });
+    expect(await claim("2")).toEqual({ claimed: false, reason: "in_progress" });
+  });
+
+  async function fail(base: Awaited<ReturnType<typeof lateLoan>>, key: string) {
+    await base.claim(key);
+    await base.t.mutation(internal.automation.reportResult, { key, ok: false });
+  }
+
+  test("keeps only the latest failure, and none once returned", async () => {
+    const base = await lateLoan();
+    const next = `reminder:${base.requestId}:2027-03-14`;
+    await fail(base, base.key);
+    passDays(1);
+    await fail(base, next);
+    expect((await base.eventFor(base.key)).delivery).toBe("skipped");
+    expect((await base.eventFor(next)).delivery).toBe("failed");
+
+    await base.owner.mutation(api.requests.markReturned, {
+      requestId: base.requestId,
+    });
+    const { events } = await base.admin.query(api.automation.failures, {});
+    expect(events).toEqual([]);
+  });
+
+  test("does not list a failure reported after the return", async () => {
+    const base = await lateLoan();
+    await base.claim();
+    await base.owner.mutation(api.requests.markReturned, {
+      requestId: base.requestId,
+    });
+    await base.t.mutation(internal.automation.reportResult, {
+      key: base.key,
+      ok: false,
+    });
+    expect((await base.eventFor(base.key)).delivery).toBe("skipped");
   });
 
   test("drops returned loans and refuses keys that are not due", async () => {

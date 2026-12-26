@@ -61,6 +61,7 @@ export default defineSchema({
     delivery,
     attempts: v.number(),
     claimedAt: v.optional(v.number()),
+    claimedBy: v.optional(v.string()),
     sentAt: v.optional(v.number()),
     lastError: v.optional(v.string()),
   })

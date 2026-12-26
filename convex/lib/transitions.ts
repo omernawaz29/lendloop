@@ -4,7 +4,7 @@
  */
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { notify, notifyBoth } from "./events";
+import { dropFailedReminders, notify, notifyBoth } from "./events";
 import { activeLoans, isBlocked } from "./loans";
 import type { RequestStatus } from "./validators";
 
@@ -45,6 +45,8 @@ export async function changeStatus(
       ? { status, returnedAt: now }
       : { status, decidedAt: now },
   );
+
+  if (status !== "approved") await dropFailedReminders(ctx, request._id);
 
   if (status === "unfulfilled") {
     await notifyBoth(ctx, request, status);

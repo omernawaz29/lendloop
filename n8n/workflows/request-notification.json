@@ -138,7 +138,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "return [{ json: { method: 'POST', path: '/automation/events/claim', body: JSON.stringify({ key: $json.payload.key }) } }];\n"
+        "jsCode": "return [{ json: { method: 'POST', path: '/automation/events/claim', body: JSON.stringify({ key: $json.payload.key, runId: $execution.id }) } }];\n"
       }
     },
     {

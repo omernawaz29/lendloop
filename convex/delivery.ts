@@ -14,7 +14,7 @@ const TIMEOUT_MS = 30_000;
 export const deliver = internalAction({
   args: { eventId: v.id("automationEvents") },
   handler: async (ctx, { eventId }) => {
-    const payload = await ctx.runQuery(internal.automation.notification, {
+    const payload = await ctx.runMutation(internal.automation.prepare, {
       eventId,
     });
     if (!payload) return;

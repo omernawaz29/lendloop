@@ -32,10 +32,7 @@ export const requestStatus = v.union(
 );
 
 /** What a notification announces: a new status, or a loan being held up. */
-export const notice = v.union(
-  ...requestStatus.members,
-  v.literal("blocked"),
-);
+export const notice = v.union(...requestStatus.members, v.literal("blocked"));
 
 export const eventKind = v.union(
   v.literal("request_notification"),
@@ -46,6 +43,8 @@ export const delivery = v.union(
   v.literal("queued"),
   v.literal("claimed"),
   v.literal("sent"),
+  // No longer worth sending: outdated, or replaced by a later reminder.
+  v.literal("skipped"),
   v.literal("failed"),
 );
 

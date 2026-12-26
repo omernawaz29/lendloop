@@ -109,7 +109,7 @@
         180
       ],
       "parameters": {
-        "jsCode": "return [{ json: { method: 'POST', path: '/automation/events/claim', body: JSON.stringify({ key: $input.first().json.key }) } }];\n"
+        "jsCode": "return [{ json: { method: 'POST', path: '/automation/events/claim', body: JSON.stringify({ key: $input.first().json.key, runId: $execution.id }) } }];\n"
       }
     },
     {

@@ -31,6 +31,22 @@ export async function notify(
   await ctx.scheduler.runAfter(0, internal.delivery.deliver, { eventId });
 }
 
+/** A failed reminder stops mattering once a newer one or the loan replaces it. */
+export async function dropFailedReminders(
+  ctx: MutationCtx,
+  requestId: Id<"borrowRequests">,
+) {
+  const events = await ctx.db
+    .query("automationEvents")
+    .withIndex("by_request", (q) => q.eq("requestId", requestId))
+    .collect();
+  for (const event of events) {
+    if (event.kind === "overdue_reminder" && event.delivery === "failed") {
+      await ctx.db.patch(event._id, { delivery: "skipped" });
+    }
+  }
+}
+
 /** For changes that concern the owner and the borrower alike. */
 export async function notifyBoth(
   ctx: MutationCtx,

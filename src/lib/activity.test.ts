@@ -27,6 +27,9 @@ describe("activity", () => {
     expect(describeActivity({ ...reminder, delivery: "failed" }, NOW)).toBe(
       "Reminder to Ben could not be sent",
     );
+    expect(describeActivity({ ...reminder, delivery: "skipped" }, NOW)).toBe(
+      "Reminder to Ben was not sent",
+    );
     expect(
       describeActivity(
         {

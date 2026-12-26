@@ -62,9 +62,12 @@ http.route({
 http.route({
   path: "/automation/events/claim",
   method: "POST",
-  handler: signed(async (ctx, { key }) => {
+  handler: signed(async (ctx, { key, runId }) => {
     if (typeof key !== "string") return badRequest();
-    return reply(await ctx.runMutation(internal.automation.claim, { key }));
+    if (runId !== undefined && typeof runId !== "string") return badRequest();
+    return reply(
+      await ctx.runMutation(internal.automation.claim, { key, runId }),
+    );
   }),
 });
 

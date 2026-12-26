@@ -25,7 +25,7 @@ export function timeAgo(at: number, now: number) {
 export type ActivityItem = {
   kind: "request_notification" | "overdue_reminder";
   notice?: Notice;
-  delivery: "queued" | "claimed" | "sent" | "failed";
+  delivery: "queued" | "claimed" | "sent" | "failed" | "skipped";
   recipientName: string;
   at: number;
 };
@@ -40,5 +40,6 @@ export function describeActivity(item: ActivityItem, now: number) {
   const what = `${subjectOf(item)} to ${item.recipientName}`;
   if (item.delivery === "sent") return `${what} sent ${timeAgo(item.at, now)}`;
   if (item.delivery === "failed") return `${what} could not be sent`;
+  if (item.delivery === "skipped") return `${what} was not sent`;
   return `${what} is waiting to be sent`;
 }
