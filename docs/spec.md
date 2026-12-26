@@ -97,10 +97,10 @@ pending ──dates pass──> expired
 - A request cannot overlap an approved, unreturned loan. An overdue loan counts as occupying the tool until it is returned.
 - Approving a request declines every other pending request that overlaps it, in the same transaction.
 - Either side can cancel an approved loan before its start date. From the start date on, it ends only when the owner marks it returned.
-- A pending request whose end date has passed cannot be approved. A daily job marks it `expired` and emails the borrower.
+- A pending request whose end date has passed cannot be approved. A daily job marks it `expired` and emails the borrower, working in batches.
 - **Blocked:** an approved loan whose start date has arrived while an earlier loan of the same tool is still out. It is not overdue, cannot be marked returned, and either side can cancel it. Both are emailed once.
 - **Unfulfilled:** a blocked loan whose whole period passes without being cancelled. A daily job closes it, as does a late return of the earlier loan.
-- If the earlier loan is returned within the blocked loan's period, that loan goes ahead for the remaining days. It can still be cancelled by either side, and after its end date by the owner only, because the borrower may have the tool. The borrower is emailed that the tool is back.
+- If the earlier loan is returned within the blocked loan's period, that loan goes ahead for the remaining days. It can still be cancelled by either side, and after its end date by the owner only, because the borrower may have the tool. The borrower is emailed that the tool is back, unless the loan period ends before the email can be sent.
 - Queries take the current UTC date as an argument, so results are not cached past midnight. Changes to data use the server clock.
 - A loan is **overdue** when it is approved, unreturned and its end date is before today.
 

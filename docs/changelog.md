@@ -9,6 +9,7 @@ Found by edge-case testing after phase 4.
 - A borrower kept waiting by a late return is emailed when the tool is back.
 - Requests nobody answered become `expired` once their dates pass, and the borrower is told.
 - When an admin removes a listing, loans not yet handed over are cancelled and both sides told.
+- Fixed in review: the removal confirmation warns admins everywhere that loans are cancelled, the "tool is back" email is dropped once the loan period ends, and requests expire in batches.
 
 ## Phase 4: Automation
 
