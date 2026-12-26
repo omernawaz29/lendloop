@@ -18,7 +18,7 @@ ensureSecrets(
   "CALLBACK_SIGNING_SECRET",
 );
 
-run("docker", ["compose", "up", "-d", "--wait"]);
+run("docker", ["compose", "up", "-d", "--build", "--wait"]);
 
 if (!read("CONVEX_SELF_HOSTED_ADMIN_KEY")) {
   const output = run(
