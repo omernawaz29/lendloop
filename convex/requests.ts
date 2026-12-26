@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -191,6 +192,9 @@ export const sweepBlocked = internalMutation({
   },
 });
 
+/** Each expiry schedules an email, and one mutation can schedule only so many. */
+export const EXPIRY_BATCH = 100;
+
 /** Daily: closes requests whose dates passed without an answer. */
 export const expirePending = internalMutation({
   args: {},
@@ -201,9 +205,12 @@ export const expirePending = internalMutation({
       .withIndex("by_status_end", (q) =>
         q.eq("status", "pending").lt("endDate", today),
       )
-      .collect();
+      .take(EXPIRY_BATCH);
     for (const request of stale) {
       await changeStatus(ctx, request, "expired");
+    }
+    if (stale.length === EXPIRY_BATCH) {
+      await ctx.scheduler.runAfter(0, internal.requests.expirePending, {});
     }
   },
 });

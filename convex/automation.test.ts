@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { sign, verify } from "./lib/signing";
+import { EXPIRY_BATCH } from "./requests";
 import { setupWorld, TODAY, useFixedClock } from "./test.setup";
 
 const CALLBACK_SECRET = "callback-secret";
@@ -153,6 +154,46 @@ describe("held-up, unanswered and removed requests", () => {
     const { owner, out, sentTo } = await heldUp();
     await owner.mutation(api.requests.markReturned, { requestId: out });
     expect(await keysAndNames(sentTo, "ready")).toEqual(["ready Cara"]);
+  });
+
+  test("drops the tool-is-back email once the loan period is over", async () => {
+    const { t, owner, out, next, eventFor } = await heldUp();
+    await owner.mutation(api.requests.markReturned, { requestId: out });
+    passDays(30);
+    const fetcher = vi.fn(async () => Response.json({}));
+    vi.stubGlobal("fetch", fetcher);
+    const key = `ready:${next}`;
+    await t.action(internal.delivery.deliver, {
+      eventId: (await eventFor(key))._id,
+    });
+
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await eventFor(key)).delivery).toBe("skipped");
+  });
+
+  test("expires a large backlog in batches", async () => {
+    const { t, request, statusOf } = await world();
+    const first = await request(TODAY, "2027-03-11");
+    await t.run(async (ctx) => {
+      const { toolId, ownerId, borrowerId, startDate, endDate } =
+        (await ctx.db.get(first))!;
+      const copy = { toolId, ownerId, borrowerId, startDate, endDate };
+      for (let i = 0; i < EXPIRY_BATCH + 4; i++) {
+        await ctx.db.insert("borrowRequests", { ...copy, status: "pending" });
+      }
+    });
+    passDays(2);
+    const left = () =>
+      t.run(async (ctx) => {
+        const all = await ctx.db.query("borrowRequests").collect();
+        return all.filter((r) => r.status === "pending").length;
+      });
+
+    await t.mutation(internal.requests.expirePending, {});
+    expect(await left()).toBe(5);
+    await t.mutation(internal.requests.expirePending, {});
+    expect(await left()).toBe(0);
+    expect(await statusOf(first)).toBe("expired");
   });
 
   test("expires only requests whose dates have passed", async () => {

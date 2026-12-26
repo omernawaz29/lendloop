@@ -165,9 +165,11 @@ async function isCurrent(
     return request.status === notice;
   }
   if (request.status !== "approved") return false;
+  const today = currentDate();
   const loans = await activeLoans(ctx, request.toolId);
-  const blocked = isBlocked(request, loans, currentDate());
-  return notice === "blocked" ? blocked : !blocked;
+  const blocked = isBlocked(request, loans, today);
+  // "Ready" promises remaining days, so it lapses with the loan period.
+  return notice === "blocked" ? blocked : !blocked && request.endDate >= today;
 }
 
 /**
