@@ -16,8 +16,9 @@ export default clerkMiddleware({
       "base-uri": ["self"],
       "connect-src": [convex.origin, convexSocket],
       "frame-ancestors": ["none"],
-      // The sign-up form draws an image from inline data.
-      "img-src": ["data:"],
+      // Clerk draws one image on the sign-up form from inline data, and
+      // previews a new profile picture from a blob.
+      "img-src": ["data:", "blob:"],
       "object-src": ["none"],
     },
   },
