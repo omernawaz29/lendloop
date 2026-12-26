@@ -35,6 +35,15 @@ export function ensureSecrets(...names) {
   }
 }
 
+/** Runs the Convex CLI against the deployment named in .env. */
+export function convex(args, options) {
+  return run(
+    process.execPath,
+    ["node_modules/convex/bin/main.js", ...args],
+    options,
+  );
+}
+
 /** Runs a command in the project folder, and stops the script if it fails. */
 export function run(command, args, { capture = false, input } = {}) {
   const result = spawnSync(command, args, {

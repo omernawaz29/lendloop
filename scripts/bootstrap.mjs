@@ -1,7 +1,14 @@
 // Prepares a local environment: creates .env, generates secrets, starts the
 // services, obtains the Convex admin key, deploys the backend and sets up n8n.
 // Safe to run again: existing values are kept.
-import { ensureEnvFile, ensureSecrets, read, run, write } from "./env.mjs";
+import {
+  convex,
+  ensureEnvFile,
+  ensureSecrets,
+  read,
+  run,
+  write,
+} from "./env.mjs";
 
 ensureEnvFile();
 ensureSecrets(
@@ -10,9 +17,6 @@ ensureSecrets(
   "WEBHOOK_SIGNING_SECRET",
   "CALLBACK_SIGNING_SECRET",
 );
-
-const convex = (args, options) =>
-  run(process.execPath, ["node_modules/convex/bin/main.js", ...args], options);
 
 run("docker", ["compose", "up", "-d", "--wait"]);
 
@@ -35,15 +39,7 @@ if (!issuer) {
   process.exit(1);
 }
 
-// Values go through standard input, which keeps secrets out of process lists.
-for (const [name, value] of Object.entries({
-  CLERK_JWT_ISSUER_DOMAIN: issuer,
-  N8N_WEBHOOK_URL: "http://n8n:5678/webhook/lendloop-request",
-  WEBHOOK_SIGNING_SECRET: read("WEBHOOK_SIGNING_SECRET"),
-  CALLBACK_SIGNING_SECRET: read("CALLBACK_SIGNING_SECRET"),
-})) {
-  convex(["env", "set", name], { input: value });
-}
+convex(["env", "set", "CLERK_JWT_ISSUER_DOMAIN"], { input: issuer });
 convex(["deploy", "--yes"]);
 
 run(process.execPath, ["scripts/n8n-setup.mjs"]);
