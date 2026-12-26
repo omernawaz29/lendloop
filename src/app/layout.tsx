@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
       <body className="min-h-screen antialiased">
-        <ClerkProvider afterSignOutUrl="/">
+        <ClerkProvider dynamic afterSignOutUrl="/">
           <ConvexClientProvider>
             <ServerClock now={now}>
               <Header />
