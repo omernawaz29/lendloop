@@ -14,6 +14,7 @@ import {
 } from "./lib/dates";
 import { appError } from "./lib/errors";
 import { authedMutation, authedQuery } from "./lib/functions";
+import { limitRequests } from "./lib/limits";
 import { notifyBoth } from "./lib/events";
 import { activeLoans, conflictsWithLoan, isBlocked } from "./lib/loans";
 import {
@@ -83,6 +84,7 @@ export const create = authedMutation({
       throw appError("too_many_requests");
     }
 
+    await limitRequests(ctx, ctx.user._id);
     return await openRequest(ctx, {
       toolId,
       ownerId: tool.ownerId,

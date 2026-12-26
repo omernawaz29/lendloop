@@ -4,10 +4,12 @@ import type { Id } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
 import { currentDate, requireDate, requireNearToday } from "./lib/dates";
 import { appError } from "./lib/errors";
+import { limitListings } from "./lib/limits";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { activeLoans, availability } from "./lib/loans";
 import { cancelForRemoval, declinePending } from "./lib/transitions";
 import { boundedPage } from "./lib/pages";
+import { MAX_TEXT_INPUT, plainText } from "./lib/text";
 import {
   category,
   condition,
@@ -23,7 +25,9 @@ const details = {
 };
 
 function cleanDetails(input: ObjectType<typeof details>) {
-  const name = input.name.trim();
+  // Refused before cleaning, so an enormous value costs nothing to reject.
+  if (input.name.length > MAX_TEXT_INPUT) throw appError("invalid_name");
+  const name = plainText(input.name);
   const description = input.description.trim();
   if (name.length < 1 || name.length > NAME_MAX) throw appError("invalid_name");
   if (description.length < 1 || description.length > DESCRIPTION_MAX) {
@@ -133,6 +137,7 @@ export const listMine = authedQuery({
 export const create = authedMutation({
   args: details,
   handler: async (ctx, args) => {
+    await limitListings(ctx, ctx.user._id);
     return await ctx.db.insert("tools", {
       ...cleanDetails(args),
       ownerId: ctx.user._id,

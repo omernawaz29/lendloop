@@ -30,6 +30,8 @@ export default defineSchema({
     archivedAt: v.optional(v.number()),
   })
     .index("by_owner", ["ownerId", "archivedAt"])
+    // Every listing an owner ever made, newest last, for the daily limit.
+    .index("by_creator", ["ownerId"])
     .index("by_archived_category", ["archivedAt", "category"]),
 
   borrowRequests: defineTable({

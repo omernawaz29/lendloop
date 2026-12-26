@@ -226,6 +226,25 @@ The design is deliberately plain and consistent:
 - Public and user-facing queries return explicit field lists. Email addresses are never sent to other users.
 - Development-only helpers refuse to run unless an explicit environment flag is set.
 
+### Limits and input
+
+- One account can send 10 borrow requests per hour and create 20 listings per day. Cancelling or removing does not reset the count. The local test switch `ALLOW_DEV_TOOLS` turns the limits off; it is unset by default.
+- Tool and user names are cleaned when saved and again when put into an email. Words that are plainly links or email addresses are removed, as are line breaks, angle brackets and invisible characters that reorder or split text. A bare `word.word` is kept with a space after the dot, so it cannot be linked. Other text is left as typed, and input over 320 characters is refused.
+- Sign-up is protected by Clerk's challenge for suspicious sign-ups (Cloudflare Turnstile), which is set in the Clerk dashboard.
+
+### Hardening
+
+- Pages are served with a content security policy that allows scripts by per-request nonce, plus framing, content type, referrer and permissions headers. The server does not name its framework.
+- Services listen on `127.0.0.1` only and run as ordinary users.
+
+### Known limits
+
+This project runs locally and is not set up for production. Before any deployment:
+
+- Claim the n8n owner account. Until someone does, anyone who can reach port 5678 can.
+- The local services accept any host name and Mailpit has no login, so a malicious website could try to reach them through the browser (DNS rebinding).
+- Add HTTPS, `Strict-Transport-Security`, a real mail server and backups.
+
 ## 9. Acceptance criteria
 
 1. A signed-out visitor sees only tool names and categories.

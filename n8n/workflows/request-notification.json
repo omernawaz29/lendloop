@@ -40,7 +40,8 @@
         "binaryPropertyName": "data",
         "destinationKey": "raw",
         "options": {}
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "id": "node-3",
@@ -429,6 +430,13 @@
         [
           {
             "node": "Expected signature",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
             "type": "main",
             "index": 0
           }

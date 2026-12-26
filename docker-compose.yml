@@ -1,8 +1,23 @@
 name: lendloop
 
 services:
+  # A volume written by an earlier root container has to change owner once.
+  backend-permissions:
+    build: &backend-build
+      context: docker
+      dockerfile: backend.Dockerfile
+    image: lendloop-backend
+    user: root
+    entrypoint: ["chown", "-R", "1000:1000", "/convex/data"]
+    volumes:
+      - convex-data:/convex/data
+
   backend:
-    image: ghcr.io/convex/convex-backend@sha256:3556a7d15dfd037b0c82c2dba3f4d7103eb800a1d11de4112a5460f336f8a06b
+    build: *backend-build
+    image: lendloop-backend
+    depends_on:
+      backend-permissions:
+        condition: service_completed_successfully
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:
@@ -50,6 +65,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.35.1
+    user: "1000:1000"
     ports:
       - "127.0.0.1:8025:8025"
 

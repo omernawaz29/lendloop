@@ -15,6 +15,8 @@ export type ErrorCode =
   | "own_tool"
   | "duplicate_request"
   | "too_many_requests"
+  | "request_limit"
+  | "listing_limit"
   | "unavailable"
   | "dates_passed"
   | "tool_on_loan";
