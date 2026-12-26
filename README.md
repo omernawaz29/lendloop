@@ -149,7 +149,7 @@ Reminders go out daily at 09:00 UTC. To see one without waiting:
    npx convex run dev:backdateLoan '{"requestId":"<_id>","startDate":"2026-01-01","endDate":"2026-01-02"}'
    ```
 
-4. In n8n, open **LendLoop: overdue reminders** and choose **Execute workflow**.
+4. In n8n, open **LendLoop: overdue reminders** and press **Execute** at the bottom of the canvas.
 5. Read the reminder in the test inbox. Running the workflow again the same day sends nothing more.
 6. Switch the helpers off. While they are on, rate limits are off too.
 
@@ -183,7 +183,7 @@ Browser ── Clerk session ──> Next.js ──> Convex (functions, data, HT
 
 ## Security
 
-- **Access control is enforced in Convex.** Every function checks who is calling and what they own. Page protection in Next.js is for navigation only. Email addresses are never shown to other users.
+- **Access control is enforced in Convex.** Apart from the public tool list, every function checks who is calling and what they own. Page protection in Next.js is for navigation only. Email addresses are never shown to other users.
 - **Calls between Convex and n8n are signed** with HMAC-SHA256, a separate secret for each direction and a five-minute window.
 - **Secrets** live in `.env` and in n8n credentials. They are never in code or in exported workflows, and CI checks the exports.
 - **Abuse limits:** 10 borrow requests per hour and 20 new listings per day for each account. Names cannot carry links or line breaks into emails.
@@ -192,7 +192,7 @@ Browser ── Clerk session ──> Next.js ──> Convex (functions, data, HT
 ## Known limits
 
 - It runs locally. There is no live deployment.
-- Email delivery is at least once. If n8n stops after sending and before reporting back, the same email can be sent again.
+- One duplicate email is possible: if n8n stops after sending and before reporting back, the same email is sent again.
 - Scheduled jobs run only while the machine and Docker are running. The next run picks up every overdue loan.
 - The test inbox has no password and the local services accept any host name, so a malicious website could try to reach them through your browser.
 - The setup scripts have been run on Windows. File ownership on Linux and macOS is handled but has not been tried there.
