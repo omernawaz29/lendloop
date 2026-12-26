@@ -92,6 +92,18 @@ describe("listing tools", () => {
   });
 });
 
+describe("names", () => {
+  test("refuses an enormous name before cleaning it", async () => {
+    const { owner } = await setupWorld();
+    await expect(
+      owner.mutation(api.tools.create, {
+        ...details,
+        name: "a.".repeat(50_000),
+      }),
+    ).rejects.toThrow("invalid_name");
+  });
+});
+
 describe("pagination", () => {
   test("caps the page size and continues from the cursor", async () => {
     // More listings than the daily limit allows one account.

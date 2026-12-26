@@ -2,8 +2,11 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { appError } from "./lib/errors";
 import { findCurrentUser } from "./lib/functions";
-import { plainText } from "./lib/text";
+import { plainText, truncate } from "./lib/text";
 import { NAME_MAX, role } from "./lib/validators";
+
+const displayName = (value: string | undefined) =>
+  truncate(plainText(value ?? ""), NAME_MAX).trim();
 
 /**
  * Creates or refreshes the caller's profile from the verified token. Never
@@ -20,8 +23,8 @@ export const store = mutation({
 
     const profile = {
       name:
-        plainText(identity.name ?? "").slice(0, NAME_MAX) ||
-        plainText(identity.nickname ?? "").slice(0, NAME_MAX) ||
+        displayName(identity.name) ||
+        displayName(identity.nickname) ||
         "Neighbor",
       email: identity.email,
     };

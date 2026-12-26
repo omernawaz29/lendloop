@@ -8,7 +8,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   profile_incomplete: "Your account is missing an email address.",
   user_not_found: "That user was not found.",
   email_not_unique: "More than one user has that email address.",
-  invalid_name: "Enter a name of up to 80 characters. Links are removed.",
+  invalid_name: "Enter a name of up to 80 characters. Web addresses are removed or broken up.",
   invalid_description: "Enter a description of up to 500 characters.",
   invalid_dates:
     "Check the dates: start within 90 days, and borrow for up to 30.",

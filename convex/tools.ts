@@ -9,7 +9,7 @@ import { authedMutation, authedQuery } from "./lib/functions";
 import { activeLoans, availability } from "./lib/loans";
 import { cancelForRemoval, declinePending } from "./lib/transitions";
 import { boundedPage } from "./lib/pages";
-import { plainText } from "./lib/text";
+import { MAX_TEXT_INPUT, plainText } from "./lib/text";
 import {
   category,
   condition,
@@ -25,6 +25,8 @@ const details = {
 };
 
 function cleanDetails(input: ObjectType<typeof details>) {
+  // Refused before cleaning, so an enormous value costs nothing to reject.
+  if (input.name.length > MAX_TEXT_INPUT) throw appError("invalid_name");
   const name = plainText(input.name);
   const description = input.description.trim();
   if (name.length < 1 || name.length > NAME_MAX) throw appError("invalid_name");
