@@ -2,6 +2,14 @@
 
 Changes, fixes and decisions made while building, in order. The [specification](spec.md) always describes current behavior; this file records how it got there.
 
+## Lending gaps
+
+Found by edge-case testing after phase 4.
+
+- A borrower kept waiting by a late return is emailed when the tool is back.
+- Requests nobody answered become `expired` once their dates pass, and the borrower is told.
+- When an admin removes a listing, loans not yet handed over are cancelled and both sides told.
+
 ## Phase 4: Automation
 
 Added
