@@ -2,6 +2,17 @@
 
 Changes, fixes and decisions made while building, in order. The [specification](spec.md) always describes current behavior; this file records how it got there.
 
+## Security fixes
+
+From an audit of the running stack.
+
+- Borrow requests and new listings are rate limited per account.
+- Names can no longer carry links or line breaks into emails.
+- Unreadable calls to the n8n webhook are refused without raising an alert.
+- Security headers and a content security policy were added.
+- The Convex backend and Mailpit no longer run as root. A one-time step changes the owner of an existing data volume.
+- `main` is protected on GitHub.
+
 ## Lending gaps
 
 Found by edge-case testing after phase 4.

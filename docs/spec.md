@@ -122,6 +122,25 @@ A user profile is created or updated from the Clerk token at sign-in. The token 
 
 `automationEvents` is both the delivery queue and the activity history. `delivery` is `queued`, `claimed`, `sent`, `failed` or `skipped`. A notification that no longer matches its request is `skipped` instead of sent. So is a failed reminder once a later one replaces it or the loan closes.
 
+### Limits and input
+
+- One account can send 10 borrow requests per hour and create 20 listings per day. Cancelling or removing does not reset the count. The local test switch `ALLOW_DEV_TOOLS` turns the limits off; it is unset by default.
+- Tool and user names lose links, email addresses, line breaks, invisible characters and angle brackets, both when saved and again when put into an email. A name such as `example.com` is treated as a link.
+- Sign-up is protected by Clerk's challenge for suspicious sign-ups (Cloudflare Turnstile), which is set in the Clerk dashboard.
+
+### Hardening
+
+- Pages are served with a content security policy that allows scripts by per-request nonce, plus framing, content type, referrer and permissions headers. The server does not name its framework.
+- Services listen on `127.0.0.1` only and run as ordinary users.
+
+### Known limits
+
+This project runs locally and is not set up for production. Before any deployment:
+
+- Claim the n8n owner account. Until someone does, anyone who can reach port 5678 can.
+- The local services accept any host name and Mailpit has no login, so a malicious website could try to reach them through the browser (DNS rebinding).
+- Add HTTPS, `Strict-Transport-Security`, a real mail server and backups.
+
 ## 6. Automation
 
 ### 6.1 Events and recipients
