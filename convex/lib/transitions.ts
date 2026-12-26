@@ -89,7 +89,38 @@ export async function releaseBlockedLoans(
       loans = loans.filter((other) => other._id !== loan._id);
     } else {
       await ctx.db.patch(loan._id, { heldUpAt: Date.now() });
+      await notify(ctx, {
+        key: `ready:${loan._id}`,
+        requestId: loan._id,
+        recipientId: loan.borrowerId,
+        notice: "ready",
+      });
     }
+  }
+}
+
+/**
+ * For a listing removed by an admin: cancels the loans whose tool has not been
+ * handed over, and tells both sides. A loan under way stays open until the
+ * owner marks it returned.
+ */
+export async function cancelForRemoval(
+  ctx: MutationCtx,
+  toolId: Id<"tools">,
+  today: string,
+) {
+  const loans = await activeLoans(ctx, toolId);
+  // Decided before any change, since cancelling one can unblock another.
+  const waiting = loans.filter(
+    (loan) => loan.startDate > today || isBlocked(loan, loans, today),
+  );
+  for (const loan of waiting) {
+    await ctx.db.patch(loan._id, {
+      status: "cancelled",
+      decidedAt: Date.now(),
+    });
+    await dropFailedReminders(ctx, loan._id);
+    await notifyBoth(ctx, loan, "removed");
   }
 }
 

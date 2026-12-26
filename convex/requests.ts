@@ -191,6 +191,23 @@ export const sweepBlocked = internalMutation({
   },
 });
 
+/** Daily: closes requests whose dates passed without an answer. */
+export const expirePending = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const today = currentDate();
+    const stale = await ctx.db
+      .query("borrowRequests")
+      .withIndex("by_status_end", (q) =>
+        q.eq("status", "pending").lt("endDate", today),
+      )
+      .collect();
+    for (const request of stale) {
+      await changeStatus(ctx, request, "expired");
+    }
+  },
+});
+
 /**
  * The newest requests on one side, plus every open one however old, so that a
  * busy history can never hide a loan that still needs action.

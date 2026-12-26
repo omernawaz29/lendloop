@@ -135,6 +135,63 @@ describe("who is notified", () => {
   });
 });
 
+describe("held-up, unanswered and removed requests", () => {
+  const keysAndNames = async (sentTo: () => Promise<string[]>, word: string) =>
+    (await sentTo()).filter((line) => line.includes(word));
+
+  async function heldUp() {
+    const base = await world();
+    const out = await base.request(TODAY, "2027-03-11");
+    const next = await base.request("2027-03-13", "2027-03-22", base.other);
+    await base.approve(out);
+    await base.approve(next);
+    passDays(5);
+    return { ...base, out, next };
+  }
+
+  test("tells the waiting borrower once when the tool is back", async () => {
+    const { owner, out, sentTo } = await heldUp();
+    await owner.mutation(api.requests.markReturned, { requestId: out });
+    expect(await keysAndNames(sentTo, "ready")).toEqual(["ready Cara"]);
+  });
+
+  test("expires only requests whose dates have passed", async () => {
+    const { t, request, statusOf, sentTo, admin } = await world();
+    const stale = await request(TODAY, "2027-03-11");
+    const open = await request("2027-03-20", "2027-03-21");
+    passDays(2);
+    await t.mutation(internal.requests.expirePending, {});
+    await t.mutation(internal.requests.expirePending, {});
+
+    expect(await statusOf(stale)).toBe("expired");
+    expect(await statusOf(open)).toBe("pending");
+    expect(await keysAndNames(sentTo, "expired")).toEqual(["expired Ben"]);
+    expect(await admin.query(api.automation.failures, {})).toMatchObject({
+      events: [],
+    });
+  });
+
+  test("an admin removal cancels loans not handed over", async () => {
+    const { admin, toolId, out, next, statusOf, sentTo } = await heldUp();
+    await admin.mutation(api.tools.remove, { toolId });
+
+    expect(await statusOf(out)).toBe("approved");
+    expect(await statusOf(next)).toBe("cancelled");
+    expect(await keysAndNames(sentTo, "removed")).toEqual([
+      "removed:owner Olive",
+      "removed:borrower Cara",
+    ]);
+  });
+
+  test("an admin removal cancels upcoming loans", async () => {
+    const { admin, toolId, request, approve, statusOf } = await world();
+    const upcoming = await request("2027-03-20", "2027-03-21");
+    await approve(upcoming);
+    await admin.mutation(api.tools.remove, { toolId });
+    expect(await statusOf(upcoming)).toBe("cancelled");
+  });
+});
+
 describe("claiming and results", () => {
   async function pending() {
     const base = await world();

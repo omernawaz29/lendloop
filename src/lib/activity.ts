@@ -8,6 +8,9 @@ const SUBJECTS: Record<Notice, string> = {
   returned: "Return email",
   blocked: "Held-up loan email",
   unfulfilled: "Missed loan email",
+  expired: "Expired request email",
+  ready: "Tool is back email",
+  removed: "Listing removed email",
 };
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });

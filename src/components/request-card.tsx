@@ -22,6 +22,7 @@ const STATUS_TONES: Record<RequestItem["status"], Tone> = {
   cancelled: "neutral",
   returned: "green",
   unfulfilled: "neutral",
+  expired: "neutral",
 };
 
 export function StatusBadges({

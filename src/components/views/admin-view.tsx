@@ -63,7 +63,7 @@ function Listings() {
           </span>
           <ConfirmButton
             label="Remove"
-            question={`Remove ${tool.name}, listed by ${tool.ownerName}?`}
+            question={`Remove ${tool.name}, listed by ${tool.ownerName}? Loans not yet handed over will be cancelled.`}
             onConfirm={() => remove({ toolId: tool.id })}
           />
         </li>

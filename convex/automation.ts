@@ -160,11 +160,14 @@ async function isCurrent(
   request: Doc<"borrowRequests">,
   notice: Notice,
 ) {
-  if (notice !== "blocked") return request.status === notice;
+  if (notice === "removed") return request.status === "cancelled";
+  if (notice !== "blocked" && notice !== "ready") {
+    return request.status === notice;
+  }
+  if (request.status !== "approved") return false;
   const loans = await activeLoans(ctx, request.toolId);
-  return (
-    request.status === "approved" && isBlocked(request, loans, currentDate())
-  );
+  const blocked = isBlocked(request, loans, currentDate());
+  return notice === "blocked" ? blocked : !blocked;
 }
 
 /**

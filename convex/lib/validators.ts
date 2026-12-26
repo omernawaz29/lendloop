@@ -29,10 +29,19 @@ export const requestStatus = v.union(
   v.literal("returned"),
   // Approved, but never handed over because an earlier loan was still out.
   v.literal("unfulfilled"),
+  // Pending until its dates passed, with no answer from the owner.
+  v.literal("expired"),
 );
 
-/** What a notification announces: a new status, or a loan being held up. */
-export const notice = v.union(...requestStatus.members, v.literal("blocked"));
+/** What a notification announces: a new status, or a turn in a loan's course. */
+export const notice = v.union(
+  ...requestStatus.members,
+  v.literal("blocked"),
+  // A held-up tool is back and the loan can go ahead.
+  v.literal("ready"),
+  // Cancelled because an admin removed the listing.
+  v.literal("removed"),
+);
 
 export const eventKind = v.union(
   v.literal("request_notification"),
