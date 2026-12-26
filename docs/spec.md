@@ -114,12 +114,12 @@ Removal archives the tool, so loan history is kept. Pending requests for it are 
 | `users` | `tokenIdentifier`, `name`, `email`, `role`, `trustedLender` |
 | `tools` | `ownerId`, `name`, `category`, `condition`, `description`, `archivedAt?` |
 | `borrowRequests` | `toolId`, `ownerId`, `borrowerId`, `startDate`, `endDate`, `status`, `decidedAt?`, `returnedAt?`, `heldUpAt?` |
-| `automationEvents` | `key`, `kind`, `requestId`, `recipientId`, `notice?`, `reminderDate?`, `delivery`, `attempts`, `claimedAt?`, `sentAt?`, `lastError?` |
+| `automationEvents` | `key`, `kind`, `requestId`, `recipientId`, `notice?`, `reminderDate?`, `delivery`, `attempts`, `claimedAt?`, `claimedBy?`, `sentAt?`, `lastError?` |
 | `automationErrors` | `executionId`, `workflow`, `node`, `message` |
 
 A user profile is created or updated from the Clerk token at sign-in. The token must carry the user's name and email, which are added as custom claims on the Clerk session token.
 
-`automationEvents` is both the delivery queue and the activity history. `delivery` is `queued`, `claimed`, `sent` or `failed`.
+`automationEvents` is both the delivery queue and the activity history. `delivery` is `queued`, `claimed`, `sent`, `failed` or `skipped`. A notification that no longer matches its request is `skipped` instead of sent. So is a failed reminder once a later one replaces it or the loan closes.
 
 ## 6. Automation
 
@@ -157,7 +157,7 @@ The receiver recomputes the signature over the raw body, compares in constant ti
 | Endpoint | Purpose | Response |
 |---|---|---|
 | `GET /automation/overdue` | Overdue loans with no reminder sent today | `{ items: [{ key, toolName, endDate, daysOverdue, recipientName, recipientEmail }] }` |
-| `POST /automation/events/claim` | `{ key }`: reserve an event before sending | `{ claimed: true }`, or `{ claimed: false, reason }` |
+| `POST /automation/events/claim` | `{ key, runId? }`: reserve an event before sending. The same run may claim again if it lost the reply | `{ claimed: true }`, or `{ claimed: false, reason }` |
 | `POST /automation/events/result` | `{ key, ok, error? }`: record the outcome | `{ delivery }` |
 | `POST /automation/errors` | `{ executionId, workflow, node, message }` | `{ recorded }` |
 
