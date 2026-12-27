@@ -4,6 +4,7 @@ Changes, fixes and decisions made while building, in order. The [specification](
 
 ## Phase 5: Documentation
 
+- The README covers every environment variable, data minimization and the changes needed for production.
 - Setup, usage, architecture, security and known limits in the README, with screenshots.
 - Verified by following the README in a fresh clone with empty volumes.
 

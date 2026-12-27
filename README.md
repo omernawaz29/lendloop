@@ -215,16 +215,36 @@ Browser ── Clerk session ──> Next.js ──> Convex (functions, data, HT
 - The test inbox has no password and the local services accept any host name, so a malicious website could try to reach them through your browser.
 - The setup scripts have been run on Windows. File ownership on Linux and macOS is handled but has not been tried there.
 
-## Going live
+## Running in production
 
-A deployment would need, at least:
+What I would change before real users rely on it, in order.
 
-- A domain, and a reverse proxy providing HTTPS and `Strict-Transport-Security`
-- A Clerk production instance
-- A real SMTP server, set in `scripts/n8n-setup.mjs`
-- Public addresses for Convex, built into the web image and the content security policy
-- Passwords or network rules in front of n8n, the Convex dashboard and anything else not meant to be public
-- Backups of the Convex and n8n volumes
+### 1. Close off access
+
+- A domain, with a reverse proxy providing HTTPS and `Strict-Transport-Security`.
+- Only the app, the Convex API and whatever n8n needs to receive calls are reachable. The n8n editor and the Convex dashboard sit behind a VPN or single sign-on.
+- HMAC signing stays, with network rules added: n8n and Convex on a private network, or an IP allowlist if the host offers fixed outbound addresses.
+- A Clerk production instance, and a real SMTP server with TLS in place of Mailpit (`scripts/n8n-setup.mjs` turns TLS off).
+- `ALLOW_DEV_TOOLS` and the helpers it unlocks are removed, so rate limits cannot be switched off.
+- Secrets move to a secrets manager and are rotated.
+
+### 2. Personal data
+
+- Deleting a Clerk account removes or anonymizes the Convex profile, through a Clerk webhook.
+- n8n stops saving the data of successful runs, and keeps failed runs only as long as they are needed.
+- Data processing agreements with every provider that handles personal data. For health data, only providers that will sign a HIPAA business associate agreement.
+- Clerk is a reasonable choice for this app. For a more sensitive one I would consider keeping identity in infrastructure I control.
+
+### 3. Operations
+
+- Error tracking, logs and alerts, so that failures do not depend on someone opening the admin page.
+- Backups of the Convex and n8n data, with restores tested.
+- Deployment added to CI: a staging environment, end-to-end tests, secret and dependency scanning, and a way to roll back.
+
+### 4. Growth
+
+- The overdue, held-up and admin loan queries read every approved loan at once. They need batching before they reach Convex's transaction limits.
+- The data is relational. Once filtering or location search needs joins, I would consider moving to PostgreSQL (with PostGIS for location). The cost is a data migration and rebuilding the live updates that Convex provides.
 
 ## Development
 
