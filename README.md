@@ -68,7 +68,17 @@ Copy `.env.example` to `.env` and fill in the three Clerk values:
 | `CLERK_SECRET_KEY` | Clerk dashboard > API keys |
 | `CLERK_JWT_ISSUER_DOMAIN` | The Frontend API URL, such as `https://example-12.clerk.accounts.dev` |
 
-Leave the other values as they are. The next step generates them.
+Leave the other values as they are. The defaults work locally, and the next step generates the secrets:
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_CONVEX_URL`, `CONVEX_SELF_HOSTED_URL` | Address of the Convex backend, for the app and the command line |
+| `CONVEX_SELF_HOSTED_ADMIN_KEY` | Admin access to Convex. Generated |
+| `CONVEX_INSTANCE_SECRET` | Secret of the Convex instance. Generated |
+| `N8N_ENCRYPTION_KEY` | Encrypts the credentials stored in n8n. Generated |
+| `WEBHOOK_SIGNING_SECRET` | Signs calls from Convex to n8n. Generated |
+| `CALLBACK_SIGNING_SECRET` | Signs calls from n8n to Convex. Generated |
+| `OPS_EMAIL` | Where automation failures are emailed |
 
 ### 4. Start the services
 
@@ -188,6 +198,14 @@ Browser ── Clerk session ──> Next.js ──> Convex (functions, data, HT
 - **Secrets** live in `.env` and in n8n credentials. They are never in code or in exported workflows, and CI checks the exports.
 - **Abuse limits:** 10 borrow requests per hour and 20 new listings per day for each account. Names cannot carry links or line breaks into emails.
 - **Hardening:** a content security policy and security headers, services bound to `127.0.0.1`, and containers that run as ordinary users.
+
+## Data minimization
+
+- **Stored about a person:** name, email address, sign-in identifier, role and Trusted Lender flag. Passwords and sessions stay with Clerk.
+- **Visitors** get tool names and categories only, with no owner details.
+- **Other neighbors** see a person's name, never their email address.
+- **n8n** receives only what one email needs: the tool name, the dates, the recipient's name and address, and for request notifications the other person's name.
+- **Not yet covered:** deleting a Clerk account does not delete the profile in Convex, and n8n keeps names and addresses in its run history until it prunes it.
 
 ## Known limits
 
