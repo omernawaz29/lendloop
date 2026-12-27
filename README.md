@@ -68,7 +68,17 @@ Copy `.env.example` to `.env` and fill in the three Clerk values:
 | `CLERK_SECRET_KEY` | Clerk dashboard > API keys |
 | `CLERK_JWT_ISSUER_DOMAIN` | The Frontend API URL, such as `https://example-12.clerk.accounts.dev` |
 
-Leave the other values as they are. The next step generates them.
+Leave the other values as they are. The defaults work locally, and the next step generates the secrets:
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_CONVEX_URL`, `CONVEX_SELF_HOSTED_URL` | Address of the Convex backend, for the app and the command line |
+| `CONVEX_SELF_HOSTED_ADMIN_KEY` | Admin access to Convex. Generated |
+| `CONVEX_INSTANCE_SECRET` | Secret of the Convex instance. Generated |
+| `N8N_ENCRYPTION_KEY` | Encrypts the credentials stored in n8n. Generated |
+| `WEBHOOK_SIGNING_SECRET` | Signs calls from Convex to n8n. Generated |
+| `CALLBACK_SIGNING_SECRET` | Signs calls from n8n to Convex. Generated |
+| `OPS_EMAIL` | Where automation failures are emailed |
 
 ### 4. Start the services
 
@@ -189,6 +199,14 @@ Browser ── Clerk session ──> Next.js ──> Convex (functions, data, HT
 - **Abuse limits:** 10 borrow requests per hour and 20 new listings per day for each account. Names cannot carry links or line breaks into emails.
 - **Hardening:** a content security policy and security headers, services bound to `127.0.0.1`, and containers that run as ordinary users.
 
+## Data minimization
+
+- **Stored about a person:** name, email address, sign-in identifier, role and Trusted Lender flag. Passwords and sessions stay with Clerk.
+- **Visitors** get tool names and categories only, with no owner details.
+- **Other neighbors** see a person's name, never their email address.
+- **n8n** receives only what one email needs: the tool name, the dates, the recipient's name and address, and for request notifications the other person's name.
+- **Not yet covered:** deleting a Clerk account does not delete the profile in Convex, and n8n keeps names and addresses in its run history until it prunes it.
+
 ## Known limits
 
 - It runs locally. There is no live deployment.
@@ -197,16 +215,36 @@ Browser ── Clerk session ──> Next.js ──> Convex (functions, data, HT
 - The test inbox has no password and the local services accept any host name, so a malicious website could try to reach them through your browser.
 - The setup scripts have been run on Windows. File ownership on Linux and macOS is handled but has not been tried there.
 
-## Going live
+## Running in production
 
-A deployment would need, at least:
+What I would change before real users rely on it, in order.
 
-- A domain, and a reverse proxy providing HTTPS and `Strict-Transport-Security`
-- A Clerk production instance
-- A real SMTP server, set in `scripts/n8n-setup.mjs`
-- Public addresses for Convex, built into the web image and the content security policy
-- Passwords or network rules in front of n8n, the Convex dashboard and anything else not meant to be public
-- Backups of the Convex and n8n volumes
+### 1. Close off access
+
+- A domain, with a reverse proxy providing HTTPS and `Strict-Transport-Security`.
+- Only the app, the Convex API and whatever n8n needs to receive calls are reachable. The n8n editor and the Convex dashboard sit behind a VPN or single sign-on.
+- HMAC signing stays, with network rules added: n8n and Convex on a private network, or an IP allowlist if the host offers fixed outbound addresses.
+- A Clerk production instance, and a real SMTP server with TLS in place of Mailpit (`scripts/n8n-setup.mjs` turns TLS off).
+- `ALLOW_DEV_TOOLS` and the helpers it unlocks are removed, so rate limits cannot be switched off.
+- Secrets move to a secrets manager and are rotated.
+
+### 2. Personal data
+
+- Deleting a Clerk account removes or anonymizes the Convex profile, through a Clerk webhook.
+- n8n stops saving the data of successful runs, and keeps failed runs only as long as they are needed.
+- Data processing agreements with every provider that handles personal data. For health data, only providers that will sign a HIPAA business associate agreement.
+- Clerk is a reasonable choice for this app. For a more sensitive one I would consider keeping identity in infrastructure I control.
+
+### 3. Operations
+
+- Error tracking, logs and alerts, so that failures do not depend on someone opening the admin page.
+- Backups of the Convex and n8n data, with restores tested.
+- Deployment added to CI: a staging environment, end-to-end tests, secret and dependency scanning, and a way to roll back.
+
+### 4. Growth
+
+- The overdue, held-up and admin loan queries read every approved loan at once. They need batching before they reach Convex's transaction limits.
+- The data is relational. Once filtering or location search needs joins, I would consider moving to PostgreSQL (with PostGIS for location). The cost is a data migration and rebuilding the live updates that Convex provides.
 
 ## Development
 
