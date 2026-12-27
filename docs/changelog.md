@@ -2,6 +2,11 @@
 
 Changes, fixes and decisions made while building, in order. The [specification](spec.md) always describes current behavior; this file records how it got there.
 
+## Phase 5: Documentation
+
+- Setup, usage, architecture, security and known limits in the README, with screenshots.
+- Verified by following the README in a fresh clone with empty volumes.
+
 ## Security fixes
 
 From an audit of the running stack.
